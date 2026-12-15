@@ -46,6 +46,9 @@ pub const CLASS: PCWSTR = w!("PixelPerchBar");
 
 /// The dock's corner radius (DIP).
 const DOCK_RADIUS: f32 = 14.0;
+/// The mac style's: rounder, and with a rim all the way round.
+const MAC_RADIUS: f32 = 18.0;
+const MAC_RIM: Rgba = Rgba(0xFF, 0xFF, 0xFF, 0x38);
 /// A notch dock's curved shoulders where it meets the screen edge (DIP).
 const SHOULDER: f32 = 10.0;
 
@@ -291,6 +294,8 @@ pub struct Bar {
     hang: Option<Edge>,
     /// Along the screen's whole edge rather than fitted to its contents.
     pub full: bool,
+    /// The mac style (see `BarStyle`).
+    mac: bool,
 }
 
 fn register_class() {
@@ -394,6 +399,11 @@ fn flat(full: bool, gap: f32) -> (f32, f32) {
     if full { (0.0, 0.0) } else { (gap, DOCK_RADIUS) }
 }
 
+/// The corners' radius (DIP): the mac style is always round.
+fn radius_of(mac: bool, full: bool, gap: f32) -> f32 {
+    if mac { MAC_RADIUS } else { flat(full, gap).1 }
+}
+
 /// `dock` in the window's own coordinates, for the window's region: the
 /// pointer beside the dock goes to what is under it.
 fn region_in(dock: RectI, window: RectI) -> RectI {
@@ -449,6 +459,7 @@ impl Bar {
             gap,
             hang,
             full,
+            mac: cfg.is_mac(),
         };
         bar.place(dev)?;
         drop::accept(hwnd);
@@ -484,7 +495,7 @@ impl Bar {
     }
 
     fn radius_dip(&self) -> f32 {
-        flat(self.full, self.gap).1
+        radius_of(self.mac, self.full, self.gap)
     }
 
     fn radius_px(&self) -> f32 {
@@ -753,7 +764,7 @@ impl Bar {
             w: dock.width() as f32 / s - 2.0 * dx,
             h: dock.height() as f32 / s - 2.0 * dy,
         };
-        let look = Look { theme, side: self.side, lens: self.lens, hair: 1.0 / s, icons: self.icons, radius: self.radius_dip() };
+        let look = Look { theme, side: self.side, lens: self.lens, hair: 1.0 / s, icons: self.icons, radius: self.radius_dip(), mac: self.mac };
         let res = draw_on(self.visual.content_surface(), &dev.dwrite, text, theme, s, |p| paint(p, &self.parts, body, scene, &look));
         if let Err(e) = res {
             log::debug(&format!("taskbar draw failed: {e}"));
@@ -938,6 +949,8 @@ struct Look<'a> {
     icons: f32,
     /// Its corners (DIP): square while it lies flat.
     radius: f32,
+    /// The mac style (see `BarStyle`).
+    mac: bool,
 }
 
 impl Look<'_> {
@@ -952,8 +965,13 @@ fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look
     let (theme, side, hair) = (look.theme, look.side, look.hair);
     // The glass catches the light on the side facing the middle of the
     // screen; the light follows the corners round and dies away there.
-    let (lit, dark) = (rim_point(body, 0.0, 0.0, side), rim_point(body, look.radius, 0.0, side));
-    p.fading_stroke(&rim_path(body, look.radius, hair / 2.0, side), hair, RIM, lit, dark);
+    if look.mac {
+        // The mac dock's glass is edged all the way round.
+        p.round_rect_stroke(body, look.radius, hair, MAC_RIM);
+    } else {
+        let (lit, dark) = (rim_point(body, 0.0, 0.0, side), rim_point(body, look.radius, 0.0, side));
+        p.fading_stroke(&rim_path(body, look.radius, hair / 2.0, side), hair, RIM, lit, dark);
+    }
     if has_room(parts.start) {
         windows_logo(p, parts.start, logo_colours(scene.start_logo, scene.accent), look.zoom(parts.start));
     }
@@ -1255,6 +1273,15 @@ mod tests {
     }
 
     #[test]
+    fn the_mac_dock_is_rounder_than_the_classic_one_and_never_flat() {
+        assert_eq!(radius_of(false, false, 8.0), DOCK_RADIUS);
+        assert_eq!(radius_of(false, true, 8.0), 0.0, "classic is as it was");
+        assert_eq!(radius_of(true, false, 8.0), MAC_RADIUS);
+        assert_eq!(radius_of(true, true, 0.0), MAC_RADIUS);
+        assert!(MAC_RADIUS > DOCK_RADIUS);
+    }
+
+    #[test]
     fn the_speaker_shows_the_level_in_waves_and_a_cross_when_muted() {
         let at = |level, muted| Sound::of(level, muted).glyph();
         assert_eq!(at(0.5, true), GLYPH_SOUND_MUTED);
@@ -1485,6 +1512,11 @@ mod tests {
 
     /// The dock with made-up apps, at the bottom of `h` DIP.
     fn picture(name: &str, h: f32, lens: impl Fn(f32) -> Lens) {
+        picture_in(name, h, lens, false);
+    }
+
+    /// The same in the classic or the mac style.
+    fn picture_in(name: &str, h: f32, lens: impl Fn(f32) -> Lens, mac: bool) {
         use crate::ui::painter::shot;
         let app = |p: &mut Painter, glyph, c, (running, active), badge: Option<&str>| TaskCell {
             icon: Some(shot::app_icon(p, 40, glyph, c)),
@@ -1531,7 +1563,7 @@ mod tests {
                 desktop: true,
                 desktop_line: true,
             };
-            let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 0.5, icons: 1.0, radius: DOCK_RADIUS };
+            let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 0.5, icons: 1.0, radius: radius_of(mac, false, 8.0), mac };
             paint(p, &parts, RectF { x: 0.0, y: h - thick, w, h: thick }, &scene, &look);
         });
     }
@@ -1540,6 +1572,12 @@ mod tests {
     #[ignore = "a picture for the README"]
     fn picture_dock() {
         picture("dock", THICK, |_| Lens::default());
+    }
+
+    #[test]
+    #[ignore = "a picture of the mac style, to look at"]
+    fn picture_dock_mac() {
+        picture_in("dock-mac", THICK, |_| Lens::default(), true);
     }
 
     /// The pointer going along the dock: from 0.08 to 0.68 of it.

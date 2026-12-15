@@ -147,9 +147,15 @@ fn mode_of(t: &TaskbarCfg) -> Option<Mode> {
     }
 }
 
+/// The config the docks work from: the mac style floats and fits whatever
+/// `shape` and `width` say (they stay as chosen in the file).
+fn host_cfg(cfg: &TaskbarCfg) -> TaskbarCfg {
+    TaskbarCfg { shape: cfg.bar_shape(), width: cfg.bar_width(), ..cfg.clone() }
+}
+
 /// Whether a config change needs the bars re-created (rather than redrawn).
 fn same_bars(a: &TaskbarCfg, b: &TaskbarCfg) -> bool {
-    a.monitors == b.monitors && a.shape == b.shape && a.edge == b.edge && a.height_dip() == b.height_dip() && a.gap_dip() == b.gap_dip() && a.icon_scale() == b.icon_scale()
+    a.monitors == b.monitors && a.style == b.style && a.bar_shape() == b.bar_shape() && a.edge == b.edge && a.height_dip() == b.height_dip() && a.gap_dip() == b.gap_dip() && a.icon_scale() == b.icon_scale()
 }
 
 /// Work queued while the host was busy.
@@ -376,7 +382,7 @@ fn sync_slot(slot: &mut Option<Host>, cfg: &Config, dev: &RenderDevice, tx: &Eve
         && same_bars(&h.cfg, &cfg.taskbar)
     {
         let pins_changed = h.cfg.pinned != cfg.taskbar.pinned;
-        h.cfg = cfg.taskbar.clone();
+        h.cfg = host_cfg(&cfg.taskbar);
         PACE.with(|p| p.set(h.cfg.speed.pace()));
         h.bars.iter_mut().for_each(|b| b.visual.set_pace(h.cfg.speed.pace()));
         if pins_changed {
@@ -508,7 +514,7 @@ impl Host {
         let mut h = Host {
             mode,
             side: geometry::resolve_side(cfg.taskbar.edge, explorer::windows_side()),
-            cfg: cfg.taskbar.clone(),
+            cfg: host_cfg(&cfg.taskbar),
             theme: cfg.active_theme().clone(),
             dev: dev.clone(),
             tx: tx.clone(),

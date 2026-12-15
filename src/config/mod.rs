@@ -524,11 +524,25 @@ pub enum BarShape {
     Island,
 }
 
+/// How the dock looks: the usual one, or a floating one in the manner of
+/// macOS' dock. Positions, hiding and screens are the same for both.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum BarStyle {
+    #[default]
+    Classic,
+    /// Always a floating pill (`shape` and `width` don't apply), with a full
+    /// rim, dots under running apps and round labels.
+    Mac,
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct TaskbarCfg {
     /// Replace Windows' taskbar with ours (hides Windows' while on).
     pub enabled: bool,
+    /// The dock's look.
+    pub style: BarStyle,
     /// Draw our bars over Windows' taskbar without hiding it or taking over
     /// its jobs: for checking the look only.
     pub preview: bool,
@@ -599,6 +613,7 @@ impl Default for TaskbarCfg {
     fn default() -> Self {
         Self {
             enabled: false,
+            style: BarStyle::Classic,
             preview: false,
             monitors: BarMonitors::All,
             shape: BarShape::Notch,
@@ -655,9 +670,23 @@ impl TaskbarCfg {
         self.icons.clamp(100.0, 150.0) / 100.0
     }
 
+    pub fn is_mac(&self) -> bool {
+        self.style == BarStyle::Mac
+    }
+
+    /// The shape the dock has: the mac style always floats.
+    pub fn bar_shape(&self) -> BarShape {
+        if self.is_mac() { BarShape::Island } else { self.shape }
+    }
+
+    /// The length the dock has: the mac style is always fitted to its apps.
+    pub fn bar_width(&self) -> BarWidth {
+        if self.is_mac() { BarWidth::Fit } else { self.width }
+    }
+
     /// The space between the dock and its edge: none for a notch.
     pub fn gap_dip(&self) -> f32 {
-        match self.shape {
+        match self.bar_shape() {
             BarShape::Notch => 0.0,
             BarShape::Island => self.gap.clamp(0.0, 24.0),
         }
@@ -924,6 +953,20 @@ mod tests {
         let island = TaskbarCfg { shape: BarShape::Island, ..TaskbarCfg::default() };
         assert_eq!(island.gap_dip(), 8.0);
         assert_eq!(TaskbarCfg { gap: 99.0, ..island }.gap_dip(), 24.0);
+    }
+
+    #[test]
+    fn the_dock_is_classic_until_mac_is_chosen_and_mac_floats_fitted() {
+        let d = TaskbarCfg::default();
+        assert_eq!(d.style, BarStyle::Classic);
+        assert_eq!((d.bar_shape(), d.bar_width(), d.gap_dip()), (BarShape::Notch, BarWidth::Fit, 0.0));
+        let c = parse("[taskbar]\nstyle = \"classic\"\nshape = \"notch\"\nwidth = \"full\"\n").unwrap().taskbar;
+        assert_eq!((c.bar_shape(), c.bar_width()), (BarShape::Notch, BarWidth::Full), "classic is as chosen");
+        let m = parse("[taskbar]\nstyle = \"mac\"\nshape = \"notch\"\nwidth = \"full\"\ngap = 12\n").unwrap().taskbar;
+        assert!(m.is_mac());
+        assert_eq!((m.bar_shape(), m.bar_width(), m.gap_dip()), (BarShape::Island, BarWidth::Fit, 12.0), "a notch and a full width are ignored");
+        assert_eq!((m.shape, m.width), (BarShape::Notch, BarWidth::Full), "the chosen ones are kept as they are");
+        assert!(parse("[taskbar]\nstyle = \"windows\"\n").is_err());
     }
 
     #[test]
