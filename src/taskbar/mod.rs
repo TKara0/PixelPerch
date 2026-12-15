@@ -15,6 +15,7 @@ pub mod appbar;
 mod net;
 pub mod badges;
 pub mod bar;
+pub mod bounce;
 mod buttons;
 pub mod clock;
 mod drag;
@@ -111,6 +112,8 @@ const LANG_WATCH_MS: u32 = 300;
 const NET_MS: u32 = 1000;
 /// Each second, the network's speed that always shows.
 const TIMER_NET_LIVE: usize = 16;
+/// The next frame of an icon hopping while its app starts (mac style).
+const TIMER_BOUNCE: usize = 17;
 const LANG_MS: u32 = 300;
 const DEAD_MS: u32 = 1000;
 /// How many looks: a big app can take a few seconds to end.
@@ -308,6 +311,8 @@ struct Host {
     tray_view: traybar::TrayView,
     /// The label naming what the pointer rests on.
     tip: tip::Tip,
+    /// The apps that are starting, and hop.
+    bounces: bounce::Bounces,
     /// Previews of an app's windows.
     peek: Option<peek::Peek>,
     /// Where the pointer was as it came onto the button it is on (screen px).
@@ -550,6 +555,7 @@ impl Host {
             tray: None,
             tray_view: traybar::TrayView::default(),
             tip: tip::Tip::new(cfg.taskbar.is_mac()),
+            bounces: bounce::Bounces::default(),
             peek: None,
             aim: None,
             aim_wait: None,
@@ -1154,6 +1160,27 @@ impl Host {
         }
     }
 
+    /// The next frame of the icons hopping: each dock draws its own apps'
+    /// heights. Ends once every app has a window (or has had long enough).
+    fn on_bounce_timer(&mut self, hwnd: HWND) {
+        let now = std::time::Instant::now();
+        let tasks = &self.tasks;
+        self.bounces.settle(now, |key| tasks.groups().iter().any(|g| g.key == key && !g.windows.is_empty()));
+        if self.bounces.is_empty() {
+            unsafe {
+                let _ = KillTimer(Some(hwnd), TIMER_BOUNCE);
+            }
+            // Every icon comes down.
+            self.redraw_all();
+            return;
+        }
+        let pace = self.cfg.speed.pace();
+        for i in 0..self.bars.len() {
+            let heights: Vec<f32> = self.bar_groups(i).iter().map(|g| self.bounces.height(&g.key, now, pace)).collect();
+            self.bars[i].set_bounce(&heights, &self.dev, &self.text, &self.theme);
+        }
+    }
+
     fn on_look_timer(&mut self, hwnd: HWND) {
         unsafe {
             let _ = KillTimer(Some(hwnd), TIMER_LOOK);
@@ -1212,6 +1239,7 @@ impl Host {
             WM_TIMER if wp.0 == peekbar::TIMER_PEEK => self.on_peek_timer(i),
             WM_TIMER if wp.0 == peekbar::TIMER_AIM => self.on_aim_timer(i),
             WM_TIMER if wp.0 == TIMER_LENS => self.on_lens_timer(i),
+            WM_TIMER if wp.0 == TIMER_BOUNCE => self.on_bounce_timer(hwnd),
             WM_APP_NUMBER => self.on_number(wp.0, lp.0 != 0),
             WM_APP_PINS => self.on_windows_pins(),
             WM_APP_NET => self.on_net_changed(),
@@ -1430,7 +1458,7 @@ mod tests {
 
     #[test]
     fn the_dock_timers_never_share_an_id() {
-        let ids = [TIMER_CLOCK, TIMER_FADE, TIMER_EXPLORER, TIMER_LENS, TIMER_LOOK, TIMER_SPACE, TIMER_DEAD, TIMER_LANG, TIMER_NET, TIMER_LANG_WATCH, TIMER_NET_LIVE];
+        let ids = [TIMER_CLOCK, TIMER_FADE, TIMER_EXPLORER, TIMER_LENS, TIMER_LOOK, TIMER_SPACE, TIMER_DEAD, TIMER_LANG, TIMER_NET, TIMER_LANG_WATCH, TIMER_NET_LIVE, TIMER_BOUNCE];
         let mut seen = std::collections::HashSet::new();
         assert!(ids.iter().all(|i| seen.insert(*i)), "{ids:?}");
         // Win+Space changes it without a reliable word from Windows (#37),

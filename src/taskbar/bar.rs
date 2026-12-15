@@ -246,6 +246,8 @@ pub struct TaskCell {
     pub running: bool,
     /// It is one of the dock's pins.
     pub pinned: bool,
+    /// How high its icon hops while it starts (mac style): 0 to 1.
+    pub bounce: f32,
     /// One of its windows is in front.
     pub active: bool,
     /// One of its windows asks for attention.
@@ -301,6 +303,10 @@ pub struct Bar {
     /// The mac style (see `BarStyle`).
     mac: bool,
 }
+
+/// How high an icon hops at most (DIP), and the room kept above it.
+const HOP_MAX: f32 = 16.0;
+const HOP_MARGIN: f32 = 2.0;
 
 fn register_class() {
     static ONCE: Once = Once::new();
@@ -468,6 +474,28 @@ impl Bar {
         bar.place(dev)?;
         drop::accept(hwnd);
         Ok(bar)
+    }
+
+    /// How high the icons hop while their apps start (DIP): as far as the
+    /// room above them goes. None for the classic style.
+    fn hop_room(&self) -> f32 {
+        if !self.mac {
+            return 0.0;
+        }
+        ((self.thick + rest_swell() - ICON * self.icons) / 2.0 - HOP_MARGIN).clamp(0.0, HOP_MAX)
+    }
+
+    /// Draws the icons at the heights `heights` (0 to 1, one for each app),
+    /// where everything else is.
+    pub fn set_bounce(&mut self, heights: &[f32], dev: &RenderDevice, text: &TextCache, theme: &Theme) {
+        let Some(scene) = &mut self.scene else { return };
+        if self.hiding.place() != Place::Out {
+            return;
+        }
+        for (t, h) in scene.tasks.iter_mut().zip(heights) {
+            t.bounce = *h;
+        }
+        self.repaint(dev, text, theme);
     }
 
     /// How much larger than 20 DIP the mac style draws app icons: 1 for the
@@ -775,7 +803,7 @@ impl Bar {
             w: dock.width() as f32 / s - 2.0 * dx,
             h: dock.height() as f32 / s - 2.0 * dy,
         };
-        let look = Look { theme, side: self.side, lens: self.lens, hair: 1.0 / s, icons: self.icons, radius: self.radius_dip(), mac: self.mac };
+        let look = Look { theme, side: self.side, lens: self.lens, hair: 1.0 / s, icons: self.icons, radius: self.radius_dip(), mac: self.mac, hop: self.hop_room() };
         let res = draw_on(self.visual.content_surface(), &dev.dwrite, text, theme, s, |p| paint(p, &self.parts, body, scene, &look));
         if let Err(e) = res {
             log::debug(&format!("taskbar draw failed: {e}"));
@@ -962,6 +990,8 @@ struct Look<'a> {
     radius: f32,
     /// The mac style (see `BarStyle`).
     mac: bool,
+    /// How high an icon hops at its top (DIP).
+    hop: f32,
 }
 
 impl Look<'_> {
@@ -1077,7 +1107,7 @@ fn task(p: &mut Painter, cell: RectF, t: &TaskCell, accent: Rgba, look: &Look) {
     if let Some(c) = back {
         p.round_rect(highlight_rect(cell, side, zoom), HIGHLIGHT_RADIUS * zoom, c);
     }
-    let icon = centred(cell, ICON * zoom);
+    let icon = lifted(centred(cell, ICON * zoom), side, t.bounce * look.hop);
     match (&t.icon, &t.large) {
         (_, Some(large)) if zoom >= ZOOM_MIN => p.scaled_image(large, icon),
         (Some(bmp), _) => p.crisp_image(bmp, icon),
@@ -1098,6 +1128,16 @@ fn task(p: &mut Painter, cell: RectF, t: &TaskCell, accent: Rgba, look: &Look) {
             let pill = pill_rect(cell, side, t.active, zoom);
             p.round_rect(pill, PILL_THICK / 2.0, c);
         }
+    }
+}
+
+/// `icon` moved `by` away from the screen's edge (a hopping icon).
+fn lifted(icon: RectF, side: Side, by: f32) -> RectF {
+    match side {
+        Side::Bottom => RectF { y: icon.y - by, ..icon },
+        Side::Top => RectF { y: icon.y + by, ..icon },
+        Side::Left => RectF { x: icon.x + by, ..icon },
+        Side::Right => RectF { x: icon.x - by, ..icon },
     }
 }
 
@@ -1510,6 +1550,28 @@ mod tests {
     }
 
     #[test]
+    fn a_hopping_icon_rises_away_from_the_screen_edge_and_a_resting_one_stays() {
+        let icon = RectF { x: 10.0, y: 20.0, w: 26.0, h: 26.0 };
+        for side in [Side::Bottom, Side::Top, Side::Left, Side::Right] {
+            assert_eq!(lifted(icon, side, 0.0), icon, "resting: where it was, to the pixel");
+        }
+        assert_eq!(lifted(icon, Side::Bottom, 8.0).y, 12.0);
+        assert_eq!(lifted(icon, Side::Top, 8.0).y, 28.0);
+        assert_eq!(lifted(icon, Side::Left, 8.0).x, 18.0);
+        assert_eq!(lifted(icon, Side::Right, 8.0).x, 2.0);
+        assert_eq!(lifted(icon, Side::Bottom, 8.0).h, 26.0, "only moved");
+    }
+
+    #[test]
+    fn the_mac_hop_stays_inside_the_dock() {
+        // A dock 60 thick (+10 it always swells) with icons 26: room above them.
+        let room = ((60.0 + rest_swell() - ICON * 1.3) / 2.0 - HOP_MARGIN).clamp(0.0, HOP_MAX);
+        assert!(room > 8.0 && room <= HOP_MAX, "{room}");
+        let top = lifted(centred(RectF { x: 0.0, y: 0.0, w: 46.8, h: 60.0 + rest_swell() }, ICON * 1.3), Side::Bottom, room);
+        assert!(top.y >= HOP_MARGIN - 1e-4, "never out of the dock: {top:?}");
+    }
+
+    #[test]
     fn the_mac_dot_sits_between_the_icon_and_the_screen_edge() {
         let cell = RectF { x: 100.0, y: 0.0, w: 46.8, h: 70.0 };
         let icon = centred(cell, ICON * 1.3);
@@ -1608,6 +1670,11 @@ mod tests {
 
     /// The same in the classic or the mac style.
     fn picture_in(name: &str, h: f32, lens: impl Fn(f32) -> Lens, mac: bool) {
+        picture_hop(name, h, lens, mac, None);
+    }
+
+    /// The same, with app number `hop` at the top of its hop.
+    fn picture_hop(name: &str, h: f32, lens: impl Fn(f32) -> Lens, mac: bool, hop: Option<usize>) {
         use crate::ui::painter::shot;
         let app = |p: &mut Painter, glyph, c, (running, active), badge: Option<&str>| TaskCell {
             icon: Some(shot::app_icon(p, 40, glyph, c)),
@@ -1615,6 +1682,7 @@ mod tests {
             badge: badge.map(Into::into),
             running,
             pinned: false,
+            bounce: 0.0,
             active,
             flashing: false,
         };
@@ -1640,6 +1708,9 @@ mod tests {
             if mac {
                 tasks.iter_mut().take(4).for_each(|t| t.pinned = true);
             }
+            if let Some(t) = hop.and_then(|k| tasks.get_mut(k)) {
+                t.bounce = 1.0;
+            }
             let theme = Theme::default();
             let scene = BarScene {
                 clock: Some(super::super::clock::clock_text()),
@@ -1661,7 +1732,7 @@ mod tests {
                 desktop: true,
                 desktop_line: true,
             };
-            let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 0.5, icons, radius: radius_of(mac, false, 8.0), mac };
+            let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 0.5, icons, radius: radius_of(mac, false, 8.0), mac, hop: if mac { HOP_MAX } else { 0.0 } };
             paint(p, &parts, RectF { x: 0.0, y: h - thick, w, h: thick }, &scene, &look);
         });
     }
@@ -1676,6 +1747,12 @@ mod tests {
     #[ignore = "a picture of the mac style, to look at"]
     fn picture_dock_mac() {
         picture_in("dock-mac", THICK * 1.25, |_| Lens::default(), true);
+    }
+
+    #[test]
+    #[ignore = "a picture of the mac style with an icon at the top of its hop"]
+    fn picture_dock_mac_hop() {
+        picture_hop("dock-mac-hop", THICK * 1.25 + 4.0, |_| Lens::default(), true, Some(4));
     }
 
     /// The pointer going along the dock: from 0.08 to 0.68 of it.

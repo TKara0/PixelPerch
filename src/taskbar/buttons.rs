@@ -17,7 +17,7 @@ use super::geometry;
 use super::pins::{self, PinTarget};
 use super::tasks::{self, Group, TaskClick, TaskWindow, click_action};
 use super::tray::host::Icon;
-use super::{Host, LANG_MS, TIMER_FADE, TIMER_LANG, WM_MOUSELEAVE, badges, icons, lang, point, winwatch};
+use super::{Host, LANG_MS, TIMER_BOUNCE, TIMER_FADE, TIMER_LANG, WM_MOUSELEAVE, badges, bounce, icons, lang, point, winwatch};
 use crate::config::{BarApps, BarHide};
 use crate::events::AppEvent;
 use crate::layout::{RectF, RectI};
@@ -351,6 +351,7 @@ impl Host {
         let large_px = LARGE_PX.max(icons::native_icon_px(ICON * 2.0, scale));
         let active = self.tasks.active();
         let groups = self.bar_groups(i);
+        let (now, pace) = (std::time::Instant::now(), self.cfg.speed.pace());
         let mut out = Vec::with_capacity(groups.len());
         for g in &groups {
             let sources = self.icon_sources(g);
@@ -363,6 +364,7 @@ impl Host {
                 badge: badges::label(unread),
                 running: !g.windows.is_empty(),
                 pinned: g.pin.is_some(),
+                bounce: self.bounces.height(&g.key, now, pace),
                 active: active.is_some_and(|a| g.windows.contains(&a)),
                 flashing: g.flashing,
             });
@@ -487,14 +489,29 @@ impl Host {
     }
 
     /// Opens the app (a new window when it's running).
-    pub(super) fn launch_group(&self, g: &Group) {
+    pub(super) fn launch_group(&mut self, g: &Group) {
         let Some(e) = self.launch_entry(g) else { return };
-        if !pins::launch(&e)
+        let started = pins::launch(&e);
+        if !started
             && let Some(w) = self.first_window(g)
             && !w.exe.is_empty()
             && w.exe != e
         {
             pins::launch(&w.exe);
+        }
+        // The mac style's icon hops until the app that wasn't running shows.
+        if started && g.windows.is_empty() && self.cfg.is_mac() && bounce::animations_on() {
+            self.start_bounce(&g.key);
+        }
+    }
+
+    /// `key`'s icon starts hopping; the frames run on a timer of the first
+    /// dock until every app that is starting has a window.
+    fn start_bounce(&mut self, key: &str) {
+        let Some(b) = self.bars.first() else { return };
+        self.bounces.start(key, std::time::Instant::now());
+        unsafe {
+            SetTimer(Some(b.hwnd), TIMER_BOUNCE, bounce::FRAME_MS, None);
         }
     }
 
