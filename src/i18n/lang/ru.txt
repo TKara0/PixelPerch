@@ -63,6 +63,8 @@ Check for updates	Проверить обновления
 Checking the link…	Проверка ссылки…
 Choose files	Выбрать файлы
 City	Город
+Classic	Classic
+Classic, or a floating dock in the manner of macOS (it ignores Shape and Length)	Classic, or a floating dock in the manner of macOS (it ignores Shape and Length)
 Clear	Очистить
 Clear all	Очистить все
 Clear all?	Очистить все?
@@ -233,6 +235,7 @@ Looking outside…	Смотрим в окно…
 Looking…	Поиск…
 Looking… Windows may ask for your location first	Поиск… Windows может сначала запросить ваше расположение
 Lyrics and colours while something plays	Текст песни и цвета во время воспроизведения
+Mac	Mac
 Magnifier	Экранная лупа
 Main screen	Основной экран
 Make it…	Преобразовать в…
@@ -448,6 +451,7 @@ Sticky keys	Залипание клавиш
 Sticky keys aren't available	Залипание клавиш недоступно
 Stopped; the rest wasn't converted	Остановлено; остальное не преобразовано
 Storage	Память
+Style	Style
 Sunset	Закат
 Synced lyrics	Синхронизированный текст
 Tabs	Вкладки

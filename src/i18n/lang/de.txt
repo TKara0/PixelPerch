@@ -63,6 +63,8 @@ Check for updates	Nach Updates suchen
 Checking the link…	Link wird geprüft…
 Choose files	Dateien auswählen
 City	Stadt
+Classic	Classic
+Classic, or a floating dock in the manner of macOS (it ignores Shape and Length)	Classic, or a floating dock in the manner of macOS (it ignores Shape and Length)
 Clear	Löschen
 Clear all	Alle löschen
 Clear all?	Alle löschen?
@@ -233,6 +235,7 @@ Looking outside…	Blick nach draußen…
 Looking…	Suche läuft…
 Looking… Windows may ask for your location first	Suche läuft… Windows fragt evtl. zuerst nach Ihrem Standort
 Lyrics and colours while something plays	Songtexte und Farben während der Wiedergabe
+Mac	Mac
 Magnifier	Bildschirmlupe
 Main screen	Hauptbildschirm
 Make it…	Umwandeln in…
@@ -448,6 +451,7 @@ Sticky keys	Einrastfunktion
 Sticky keys aren't available	Einrastfunktion nicht verfügbar
 Stopped; the rest wasn't converted	Angehalten; der Rest wurde nicht konvertiert
 Storage	Speicher
+Style	Style
 Sunset	Abendrot
 Synced lyrics	Synchronisierte Songtexte
 Tabs	Tabs

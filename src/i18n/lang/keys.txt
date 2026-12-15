@@ -64,6 +64,8 @@ Check for updates
 Checking the link…
 Choose files
 City
+Classic
+Classic, or a floating dock in the manner of macOS (it ignores Shape and Length)
 Clear
 Clear all
 Clear all?
@@ -254,6 +256,7 @@ Looking outside…
 Looking…
 Looking… Windows may ask for your location first
 Lyrics and colours while something plays
+Mac
 Magnifier
 Main screen
 Make it…
@@ -496,6 +499,7 @@ Sticky keys
 Sticky keys aren't available
 Stopped; the rest wasn't converted
 Storage
+Style
 Sunset
 Support PixelPerch
 Synced lyrics

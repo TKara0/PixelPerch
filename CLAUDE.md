@@ -131,6 +131,16 @@ Every file starts with a `//!` comment saying what it is for. Read that first.
   (DBeaver). The zoom takes the largest size with the dock icon's outline,
   else that icon made larger (`icons::zoom_pixels`); `audit_icon_sizes_match`
   checks every pin and window.
+- **Mac style** (`[taskbar] style = "mac"`, `classic` by default) is only a
+  look, beside the usual one. `TaskbarCfg::bar_shape` and `bar_width` make it a
+  floating dock fitted to its apps (`host_cfg` in `mod.rs` hands the docks that
+  config; the file keeps what was chosen), `thick_dip` and `icon_factor` make
+  it 1.25 and 1.3 times larger. In `bar.rs` every mac branch sits behind
+  `Bar::mac` or `Look::mac`: a rim all round, dots (`dot_rect`), no background
+  behind the app in front. `layout.rs` puts a `split` line after the pinned
+  apps; it is no button, so Win+1..9 and dragging count the apps without it.
+  `tip.rs` draws a pill and `mac_label` names the app at once; previews take
+  its place. Classic must stay as it was: `picture_dock` is the check.
 
 The island and dock must survive "minimise all" and "show desktop": while that
 happens, the desktop briefly looks like a fullscreen window, so both look again

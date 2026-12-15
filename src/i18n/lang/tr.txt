@@ -64,6 +64,8 @@ Check for updates	Güncellemeleri denetle
 Checking the link…	Bağlantı denetleniyor…
 Choose files	Dosya seçin
 City	Şehir
+Classic	Klasik
+Classic, or a floating dock in the manner of macOS (it ignores Shape and Length)	Klasik ya da macOS tarzı yüzen bir dock (Şekil ve Uzunluk'u yok sayar)
 Clear	Temizle
 Clear all	Tümünü temizle
 Clear all?	Tümü temizlensin mi?
@@ -245,6 +247,7 @@ Looking outside…	Hava durumu alınıyor…
 Looking…	Aranıyor…
 Looking… Windows may ask for your location first	Aranıyor… Windows önce konumunuzu sorabilir
 Lyrics and colours while something plays	Bir şey çalarken şarkı sözleri ve renkler
+Mac	Mac
 Magnifier	Büyüteç
 Main screen	Ana ekran
 Make it…	Dönüştür…
@@ -470,6 +473,7 @@ Sticky keys	Yapışkan Tuşlar
 Sticky keys aren't available	Yapışkan Tuşlar kullanılamıyor
 Stopped; the rest wasn't converted	Durduruldu; kalanlar dönüştürülmedi
 Storage	Depolama
+Style	Stil
 Sunset	Gün batımı
 Synced lyrics	Eşitlenmiş şarkı sözleri
 Tabs	Sekmeler

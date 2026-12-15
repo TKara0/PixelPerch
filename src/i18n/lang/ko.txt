@@ -63,6 +63,8 @@ Check for updates	업데이트 확인
 Checking the link…	링크 확인 중…
 Choose files	파일 선택
 City	도시
+Classic	Classic
+Classic, or a floating dock in the manner of macOS (it ignores Shape and Length)	Classic, or a floating dock in the manner of macOS (it ignores Shape and Length)
 Clear	지우기
 Clear all	모두 지우기
 Clear all?	모두 지울까요?
@@ -233,6 +235,7 @@ Looking outside…	바깥 날씨 확인 중…
 Looking…	찾는 중…
 Looking… Windows may ask for your location first	찾는 중… Windows에서 먼저 위치를 물을 수 있습니다
 Lyrics and colours while something plays	재생 중 가사와 색상
+Mac	Mac
 Magnifier	돋보기
 Main screen	기본 화면
 Make it…	변환 형식…
@@ -448,6 +451,7 @@ Sticky keys	고정 키
 Sticky keys aren't available	고정 키를 사용할 수 없습니다
 Stopped; the rest wasn't converted	중지됨. 나머지는 변환되지 않았습니다
 Storage	저장소
+Style	Style
 Sunset	노을
 Synced lyrics	동기화된 가사
 Tabs	탭

@@ -63,6 +63,8 @@ Check for updates	更新の確認
 Checking the link…	リンクを確認中…
 Choose files	ファイルを選択
 City	都市
+Classic	Classic
+Classic, or a floating dock in the manner of macOS (it ignores Shape and Length)	Classic, or a floating dock in the manner of macOS (it ignores Shape and Length)
 Clear	クリア
 Clear all	すべてクリア
 Clear all?	すべてクリア？
@@ -233,6 +235,7 @@ Looking outside…	天気を取得中…
 Looking…	検索中…
 Looking… Windows may ask for your location first	検索中… 先に Windows から位置情報を求められる場合があります
 Lyrics and colours while something plays	再生中の歌詞と色
+Mac	Mac
 Magnifier	拡大鏡
 Main screen	メイン画面
 Make it…	変換先…
@@ -448,6 +451,7 @@ Sticky keys	固定キー
 Sticky keys aren't available	固定キーは利用できません
 Stopped; the rest wasn't converted	停止しました。残りは変換されていません
 Storage	ストレージ
+Style	Style
 Sunset	サンセット
 Synced lyrics	同期歌詞
 Tabs	タブ

@@ -62,6 +62,8 @@ Check for updates	Kiểm tra cập nhật
 Checking the link…	Đang kiểm tra liên kết…
 Choose files	Chọn tệp
 City	Thành phố
+Classic	Classic
+Classic, or a floating dock in the manner of macOS (it ignores Shape and Length)	Classic, or a floating dock in the manner of macOS (it ignores Shape and Length)
 Clear	Xóa
 Clear all	Xóa tất cả
 Clear all?	Xóa tất cả?
@@ -235,6 +237,7 @@ Looking outside…	Đang tải thông tin thời tiết…
 Looking…	Đang tìm…
 Looking… Windows may ask for your location first	Đang tìm… Windows có thể hỏi vị trí của bạn trước
 Lyrics and colours while something plays	Lời bài hát và màu sắc khi đang phát nhạc
+Mac	Mac
 Magnifier	Kính lúp
 Main screen	Màn hình chính
 Make it…	Chuyển sang…
@@ -450,6 +453,7 @@ Sticky keys	Phím cố định
 Sticky keys aren't available	Phím cố định không khả dụng
 Stopped; the rest wasn't converted	Đã dừng; phần còn lại chưa được chuyển đổi
 Storage	Lưu trữ
+Style	Style
 Sunset	Hoàng hôn
 Synced lyrics	Lời bài hát đồng bộ
 Tabs	Tab

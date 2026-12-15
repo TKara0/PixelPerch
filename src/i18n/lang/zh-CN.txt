@@ -63,6 +63,8 @@ Check for updates	检查更新
 Checking the link…	正在检查链接…
 Choose files	选择文件
 City	城市
+Classic	Classic
+Classic, or a floating dock in the manner of macOS (it ignores Shape and Length)	Classic, or a floating dock in the manner of macOS (it ignores Shape and Length)
 Clear	清除
 Clear all	全部清除
 Clear all?	全部清除？
@@ -233,6 +235,7 @@ Looking outside…	正在获取天气…
 Looking…	正在查找…
 Looking… Windows may ask for your location first	正在查找… Windows 可能会先请求你的位置
 Lyrics and colours while something plays	播放时显示歌词和颜色
+Mac	Mac
 Magnifier	放大镜
 Main screen	主屏幕
 Make it…	转换为…
@@ -448,6 +451,7 @@ Sticky keys	粘滞键
 Sticky keys aren't available	粘滞键不可用
 Stopped; the rest wasn't converted	已停止；其余文件未转换
 Storage	存储
+Style	Style
 Sunset	日落
 Synced lyrics	同步歌词
 Tabs	标签页

@@ -63,6 +63,8 @@ Check for updates	Rechercher des mises à jour
 Checking the link…	Vérification du lien…
 Choose files	Choisir des fichiers
 City	Ville
+Classic	Classic
+Classic, or a floating dock in the manner of macOS (it ignores Shape and Length)	Classic, or a floating dock in the manner of macOS (it ignores Shape and Length)
 Clear	Effacer
 Clear all	Tout effacer
 Clear all?	Tout effacer ?
@@ -233,6 +235,7 @@ Looking outside…	Coup d'œil dehors…
 Looking…	Recherche…
 Looking… Windows may ask for your location first	Recherche… Windows peut d'abord demander votre position
 Lyrics and colours while something plays	Paroles et couleurs pendant la lecture
+Mac	Mac
 Magnifier	Loupe
 Main screen	Écran principal
 Make it…	Convertir en…
@@ -448,6 +451,7 @@ Sticky keys	Touches rémanentes
 Sticky keys aren't available	Touches rémanentes indisponibles
 Stopped; the rest wasn't converted	Arrêté ; le reste n'a pas été converti
 Storage	Stockage
+Style	Style
 Sunset	Crépuscule
 Synced lyrics	Paroles synchronisées
 Tabs	Onglets

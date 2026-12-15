@@ -63,6 +63,8 @@ Check for updates	Verificar atualizações
 Checking the link…	Verificando o link…
 Choose files	Escolher arquivos
 City	Cidade
+Classic	Classic
+Classic, or a floating dock in the manner of macOS (it ignores Shape and Length)	Classic, or a floating dock in the manner of macOS (it ignores Shape and Length)
 Clear	Limpar
 Clear all	Limpar tudo
 Clear all?	Limpar tudo?
@@ -233,6 +235,7 @@ Looking outside…	Olhando lá fora…
 Looking…	Procurando…
 Looking… Windows may ask for your location first	Procurando… O Windows pode pedir sua localização antes
 Lyrics and colours while something plays	Letras e cores enquanto algo toca
+Mac	Mac
 Magnifier	Lupa
 Main screen	Tela principal
 Make it…	Converter em…
@@ -448,6 +451,7 @@ Sticky keys	Teclas de aderência
 Sticky keys aren't available	Teclas de aderência não disponíveis
 Stopped; the rest wasn't converted	Parado; o resto não foi convertido
 Storage	Armazenamento
+Style	Style
 Sunset	Pôr do sol
 Synced lyrics	Letras sincronizadas
 Tabs	Guias
