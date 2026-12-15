@@ -4,12 +4,63 @@
 pub const GROWTH: f32 = 0.35;
 /// How far the effect reaches, in buttons.
 const REACH: f32 = 2.0;
+/// The mac curve: the icon under the pointer grows by three quarters, the
+/// effect reaches three and a half buttons, and falls off like a bell.
+const MAC_GROWTH: f32 = 0.75;
+const MAC_REACH: f32 = 3.5;
+/// The bell's width: the square of its spread, in buttons. A button away
+/// the effect is still 72% in, two away 27%, three away 5%.
+const BELL: f32 = 3.04;
 /// One frame, and how much the effect comes or goes in it.
 pub const FRAME_MS: u32 = 15;
 const STEP: f32 = 0.125;
 /// How much thicker the dock gets with the effect fully in (DIP), so the
 /// largest icon keeps its room.
 const SWELL: f32 = 10.0;
+
+/// How the effect falls off with the distance from the pointer.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Fall {
+    /// Cosine squared, ending at the reach.
+    Cosine,
+    /// A bell, shifted so it ends at the reach.
+    Bell,
+}
+
+/// What the effect is like: how much the icon under the pointer grows, how
+/// far it reaches (in buttons) and how it falls off.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Curve {
+    pub growth: f32,
+    pub reach: f32,
+    fall: Fall,
+}
+
+/// The usual dock's effect.
+pub const CLASSIC: Curve = Curve { growth: GROWTH, reach: REACH, fall: Fall::Cosine };
+/// The mac dock's.
+pub const MAC: Curve = Curve { growth: MAC_GROWTH, reach: MAC_REACH, fall: Fall::Bell };
+
+impl Curve {
+    /// How much of the growth an icon `dist` buttons from the pointer gets:
+    /// 1 right under it, 0 at the reach and beyond.
+    fn share(&self, dist: f32) -> f32 {
+        if dist >= self.reach {
+            return 0.0;
+        }
+        match self.fall {
+            Fall::Cosine => {
+                let near = (dist / self.reach * std::f32::consts::FRAC_PI_2).cos();
+                near * near
+            }
+            Fall::Bell => {
+                let bell = |d: f32| (-d * d / BELL).exp();
+                let edge = bell(self.reach);
+                ((bell(dist) - edge) / (1.0 - edge)).max(0.0)
+            }
+        }
+    }
+}
 
 /// The effect on one dock: the pointer's place along it (DIP), and how far
 /// the effect has come in (0 to 1).
@@ -23,12 +74,16 @@ pub struct Lens {
 impl Lens {
     /// How large the icon centred at `centre` is, buttons being `cell` long.
     pub fn scale(&self, centre: f32, cell: f32) -> f32 {
-        let d = ((centre - self.at) / cell).abs() / REACH;
-        if d >= 1.0 || self.strength <= 0.0 {
+        self.scale_by(&CLASSIC, centre, cell)
+    }
+
+    /// The same for a dock whose effect is `curve`.
+    pub fn scale_by(&self, curve: &Curve, centre: f32, cell: f32) -> f32 {
+        let dist = ((centre - self.at) / cell).abs();
+        if dist >= curve.reach || self.strength <= 0.0 {
             return 1.0;
         }
-        let near = (d * std::f32::consts::FRAC_PI_2).cos();
-        1.0 + GROWTH * self.eased() * near * near
+        1.0 + curve.growth * self.eased() * curve.share(dist)
     }
 
     /// Starts and ends gently.
@@ -73,6 +128,63 @@ mod tests {
         assert!(near > next && next > 1.0);
         assert_eq!(l.scale(200.0, 36.0), 1.0);
         assert_eq!(Lens { strength: 0.0, ..l }.scale(100.0, 36.0), 1.0);
+    }
+
+    #[test]
+    fn the_classic_curve_is_the_one_it_always_was() {
+        for strength in [0.0, 0.3, 1.0] {
+            for k in 0..60 {
+                let l = Lens { at: 100.0, strength, on: true };
+                let centre = 40.0 + k as f32 * 3.7;
+                let old = {
+                    let d = ((centre - l.at) / 36.0).abs() / 2.0;
+                    if d >= 1.0 || strength <= 0.0 { 1.0 } else { 1.0 + 0.35 * l.eased() * (d * std::f32::consts::FRAC_PI_2).cos().powi(2) }
+                };
+                assert!((l.scale(centre, 36.0) - old).abs() < 1e-6, "{strength} {centre}");
+                assert_eq!(l.scale(centre, 36.0), l.scale_by(&CLASSIC, centre, 36.0));
+            }
+        }
+    }
+
+    #[test]
+    fn the_mac_curve_is_a_bell_three_quarters_tall_and_wider_than_the_classic() {
+        let l = Lens::full(100.0);
+        let at = |buttons: f32| l.scale_by(&MAC, 100.0 + buttons * 46.8, 46.8);
+        assert!((at(0.0) - 1.75).abs() < 1e-5, "the icon under the pointer: three quarters larger");
+        // A button away it is still most of the way, then it falls away.
+        assert!((at(1.0) - 1.0) / 0.75 > 0.7 && (at(1.0) - 1.0) / 0.75 < 0.75);
+        assert!((at(2.0) - 1.0) / 0.75 > 0.25 && (at(2.0) - 1.0) / 0.75 < 0.3);
+        assert!(at(3.0) > 1.0 && at(3.0) < 1.06);
+        assert_eq!((at(3.5), at(7.0)), (1.0, 1.0));
+        // Smooth: it never jumps, and never grows with the distance.
+        let curve: Vec<f32> = (0..=350).map(|k| at(k as f32 / 100.0)).collect();
+        assert!(curve.windows(2).all(|w| w[1] <= w[0] + 1e-6 && w[0] - w[1] < 0.02), "{curve:?}");
+        // Wider and taller than the classic one.
+        assert!(l.scale_by(&MAC, 100.0 + 2.5 * 36.0, 36.0) > 1.0 && l.scale(100.0 + 2.5 * 36.0, 36.0) == 1.0);
+        // Not in yet: nothing.
+        assert_eq!(Lens { strength: 0.0, ..l }.scale_by(&MAC, 100.0, 46.8), 1.0);
+        // Coming in, it is in between.
+        let half = Lens { strength: 0.5, ..l }.scale_by(&MAC, 100.0, 46.8);
+        assert!((half - 1.375).abs() < 1e-4, "{half}");
+    }
+
+    #[test]
+    fn mac_icons_never_touch_however_the_pointer_goes_along_the_dock() {
+        use super::super::bar::ICON;
+        use super::super::layout::BUTTON_W;
+        // The buttons are 1.3 times wider and the icons 1.3 times larger,
+        // whatever is chosen: the cell is what an icon grows within.
+        for icons in [1.0f32, 1.3, 1.95] {
+            let (cell, size) = (BUTTON_W * icons, ICON * icons);
+            for step in 0..1200 {
+                let l = Lens::full(step as f32 * 0.1 - 10.0);
+                let sizes: Vec<f32> = (0..14).map(|k| size * l.scale_by(&MAC, (k as f32 + 0.5) * cell, cell)).collect();
+                for pair in sizes.windows(2) {
+                    let apart = cell - (pair[0] + pair[1]) / 2.0;
+                    assert!(apart >= 2.0, "icons {icons}: {pair:?} are only {apart} DIP apart");
+                }
+            }
+        }
     }
 
     #[test]

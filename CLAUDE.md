@@ -142,8 +142,12 @@ Every file starts with a `//!` comment saying what it is for. Read that first.
   `tip.rs` draws a pill and `mac_label` names the app at once; previews take
   its place. `bounce.rs` times the hop of an icon whose app is starting
   (`launch_group` begins it, a 16 ms timer draws it, until the app has a
-  window; not with Windows' animation effects off). Classic must stay as it
-  was: `picture_dock` is the check.
+  window; not with Windows' animation effects off). The icons grow along
+  `lens::MAC` (a bell, three quarters larger under the pointer, three and a
+  half buttons wide) instead of `lens::CLASSIC`; the buttons are wide enough
+  that grown icons never touch (a test sweeps the pointer to check), so the
+  others aren't pushed aside, and there is no hover square on app buttons.
+  Classic must stay as it was: `picture_dock` is the check.
 
 The island and dock must survive "minimise all" and "show desktop": while that
 happens, the desktop briefly looks like a fullscreen window, so both look again

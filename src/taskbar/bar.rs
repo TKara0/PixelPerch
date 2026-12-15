@@ -30,7 +30,7 @@ use super::geometry::{self, Side};
 use super::hide::{self, Hiding, Place};
 use super::drop;
 use super::layout::{BUTTON_W, Contents, DockParts, TRAY_W, layout_dock, stretch};
-use super::lens::{GROWTH, Lens};
+use super::lens::{CLASSIC, Curve, Lens, MAC};
 use crate::config::{BarShape, Rgba, StartLogo, TaskbarCfg, Theme};
 use crate::controls::panel::{battery_color, battery_glyph};
 use crate::layout::{RectF, RectI};
@@ -302,6 +302,8 @@ pub struct Bar {
     pub full: bool,
     /// The mac style (see `BarStyle`).
     mac: bool,
+    /// How the icons grow under the pointer.
+    curve: Curve,
 }
 
 /// How high an icon hops at most (DIP), and the room kept above it.
@@ -465,11 +467,12 @@ impl Bar {
             edge_touched: false,
             side,
             thick,
-            icons: icon_scale(cfg.icon_factor(), thick),
+            icons: if cfg.is_mac() { mac_icon_scale(cfg.icon_factor(), thick) } else { icon_scale(cfg.icon_factor(), thick) },
             gap,
             hang,
             full,
             mac: cfg.is_mac(),
+            curve: if cfg.is_mac() { MAC } else { CLASSIC },
         };
         bar.place(dev)?;
         drop::accept(hwnd);
@@ -496,6 +499,12 @@ impl Bar {
             t.bounce = *h;
         }
         self.repaint(dev, text, theme);
+    }
+
+    /// How large the biggest icon gets under the pointer, next to the usual
+    /// one: the mac style takes its icons at that size.
+    pub fn peak_icons(&self) -> f32 {
+        self.icons * (1.0 + self.curve.growth)
     }
 
     /// How much larger than 20 DIP the mac style draws app icons: 1 for the
@@ -803,7 +812,7 @@ impl Bar {
             w: dock.width() as f32 / s - 2.0 * dx,
             h: dock.height() as f32 / s - 2.0 * dy,
         };
-        let look = Look { theme, side: self.side, lens: self.lens, hair: 1.0 / s, icons: self.icons, radius: self.radius_dip(), mac: self.mac, hop: self.hop_room() };
+        let look = Look { theme, side: self.side, lens: self.lens, hair: 1.0 / s, icons: self.icons, radius: self.radius_dip(), mac: self.mac, hop: self.hop_room(), curve: self.curve };
         let res = draw_on(self.visual.content_surface(), &dev.dwrite, text, theme, s, |p| paint(p, &self.parts, body, scene, &look));
         if let Err(e) = res {
             log::debug(&format!("taskbar draw failed: {e}"));
@@ -817,7 +826,11 @@ impl Bar {
         let vertical = self.side.is_vertical();
         // It glides straight to the size its icon is growing to.
         let full = self.lens.on.then(|| self.thick + rest_swell() + BUMP);
-        let cell = part.and_then(|hv| self.hits.iter().find(|(_, h)| *h == hv)).map(|(r, hit)| {
+        let cell = part
+            .and_then(|hv| self.hits.iter().find(|(_, h)| *h == hv))
+            // The mac dock lets the growing icons say where the pointer is.
+            .filter(|(_, hit)| !(self.mac && full.is_some() && matches!(hit, BarHit::Start | BarHit::Search | BarHit::Task(_))))
+            .map(|(r, hit)| {
             let cell = match full {
                 Some(t) if vertical => RectF { x: 0.0, w: t, ..*r },
                 Some(t) => RectF { y: 0.0, h: t, ..*r },
@@ -837,7 +850,7 @@ impl Bar {
                     wide_highlight(cell, self.side, two_line_across(self.thick, room))
                 }
                 BarHit::Battery | BarHit::Desktop => wide_highlight(cell, self.side, self.thick - 2.0 * WIDE_INSET),
-                _ => highlight_rect(cell, self.side, if grows { 1.0 + GROWTH } else { 1.0 } * if app { self.icons } else { 1.0 }),
+                _ => highlight_rect(cell, self.side, if grows { 1.0 + self.curve.growth } else { 1.0 } * if app { self.icons } else { 1.0 }),
             };
             RectF { x: r.x * s, y: r.y * s, w: r.w * s, h: r.h * s }
         });
@@ -992,13 +1005,15 @@ struct Look<'a> {
     mac: bool,
     /// How high an icon hops at its top (DIP).
     hop: f32,
+    /// How the icons grow under the pointer.
+    curve: Curve,
 }
 
 impl Look<'_> {
     /// How much an icon in `cell` has grown: its size, and the pointer.
     fn zoom(&self, cell: RectF) -> f32 {
         let (centre, len) = if self.side.is_vertical() { (cell.y + cell.h / 2.0, cell.h) } else { (cell.x + cell.w / 2.0, cell.w) };
-        self.icons * self.lens.scale(centre, len)
+        self.icons * self.lens.scale_by(&self.curve, centre, len)
     }
 }
 
@@ -1192,6 +1207,13 @@ fn icon_scale(chosen: f32, thick: f32) -> f32 {
     chosen.min(room).max(1.0)
 }
 
+/// The mac style's icon size chosen, made smaller where the icon at its
+/// largest under the pointer wouldn't fit the dock when it has swollen.
+fn mac_icon_scale(chosen: f32, thick: f32) -> f32 {
+    let room = (thick + rest_swell() + BUMP - 2.0 * HIGHLIGHT_EDGE) / (ICON * (1.0 + MAC.growth));
+    icon_scale(chosen, thick).min(room).max(1.0)
+}
+
 /// The running pill: centred along the cell, midway between the screen-edge
 /// side and the highlight; longer for the app in front.
 fn pill_rect(cell: RectF, side: Side, active: bool, zoom: f32) -> RectF {
@@ -1327,6 +1349,7 @@ fn clock(p: &mut Painter, cell: RectF, theme: &Theme, (time, date): &(String, St
 
 #[cfg(test)]
 mod tests {
+    use super::super::lens::GROWTH;
     use super::*;
 
     const MIC_TEST_ACCENT: Rgba = Rgba(1, 2, 3, 0xFF);
@@ -1563,6 +1586,23 @@ mod tests {
     }
 
     #[test]
+    fn the_mac_icon_size_is_cut_to_what_fits_the_dock_at_its_largest() {
+        // As set (1.3 times 100%) on the usual 48 DIP dock made 60 thick.
+        assert_eq!(mac_icon_scale(1.3, 60.0), 1.3);
+        for thick in [40.0f32, 48.0, 60.0, 72.0, 90.0] {
+            for chosen in [1.3f32, 1.95] {
+                let icons = mac_icon_scale(chosen, thick);
+                let swollen = thick + rest_swell() + BUMP;
+                let biggest = ICON * icons * (1.0 + MAC.growth);
+                assert!(icons >= 1.0 && icons <= chosen.max(1.0));
+                assert!(biggest <= swollen - 2.0 * HIGHLIGHT_EDGE + 1e-3 || icons == 1.0, "{thick} {chosen}: {biggest} in {swollen}");
+            }
+        }
+        assert!(mac_icon_scale(1.95, 60.0) < 1.95, "too large for a dock this thick");
+        assert_eq!(icon_scale(1.3, 60.0), 1.3, "classic keeps its own rule");
+    }
+
+    #[test]
     fn the_mac_hop_stays_inside_the_dock() {
         // A dock 60 thick (+10 it always swells) with icons 26: room above them.
         let room = ((60.0 + rest_swell() - ICON * 1.3) / 2.0 - HOP_MARGIN).clamp(0.0, HOP_MAX);
@@ -1732,7 +1772,7 @@ mod tests {
                 desktop: true,
                 desktop_line: true,
             };
-            let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 0.5, icons, radius: radius_of(mac, false, 8.0), mac, hop: if mac { HOP_MAX } else { 0.0 } };
+            let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 0.5, icons, radius: radius_of(mac, false, 8.0), mac, hop: if mac { HOP_MAX } else { 0.0 }, curve: if mac { MAC } else { CLASSIC } };
             paint(p, &parts, RectF { x: 0.0, y: h - thick, w, h: thick }, &scene, &look);
         });
     }
@@ -1747,6 +1787,12 @@ mod tests {
     #[ignore = "a picture of the mac style, to look at"]
     fn picture_dock_mac() {
         picture_in("dock-mac", THICK * 1.25, |_| Lens::default(), true);
+    }
+
+    #[test]
+    #[ignore = "a picture of the mac style with the pointer on the fourth icon"]
+    fn picture_dock_mac_zoom() {
+        picture_in("dock-mac-zoom", THICK * 1.25 + 10.0, |_| Lens::full(3.5 * BUTTON_W * 1.3 + 6.0 + BUTTON_W * 1.3 * 2.0), true);
     }
 
     #[test]

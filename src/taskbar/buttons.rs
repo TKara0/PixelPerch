@@ -348,7 +348,9 @@ impl Host {
         let scale = self.bars[i].monitor.scale;
         // The mac style draws larger icons, so it takes them at a larger size.
         let px = icons::native_icon_px(ICON * self.bars[i].mac_icons(), scale);
-        let large_px = LARGE_PX.max(icons::native_icon_px(ICON * 2.0, scale));
+        // The larger one is as large as an icon gets under the pointer.
+        let biggest = if self.cfg.is_mac() { self.bars[i].peak_icons() } else { 2.0 };
+        let large_px = LARGE_PX.max(icons::native_icon_px(ICON * biggest, scale));
         let active = self.tasks.active();
         let groups = self.bar_groups(i);
         let (now, pace) = (std::time::Instant::now(), self.cfg.speed.pace());
