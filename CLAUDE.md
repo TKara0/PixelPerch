@@ -147,6 +147,8 @@ Every file starts with a `//!` comment saying what it is for. Read that first.
   half buttons wide) instead of `lens::CLASSIC`; the buttons are wide enough
   that grown icons never touch (a test sweeps the pointer to check), so the
   others aren't pushed aside, and there is no hover square on app buttons.
+  A click on the network button opens Windows' list of networks
+  (`net::FLYOUT`) instead of showing the speed.
   Classic must stay as it was: `picture_dock` is the check.
 
 The island and dock must survive "minimise all" and "show desktop": while that

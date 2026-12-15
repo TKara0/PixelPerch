@@ -1309,6 +1309,9 @@ impl Host {
                     }
                     Some(BarHit::More) => self.more_menu(i),
                     Some(BarHit::Lang) => self.lang_menu(i),
+                    // The mac dock opens Windows' own list of networks, as its
+                    // menu bar does; the speed stays what the pointer's tip says.
+                    Some(BarHit::Net) if self.cfg.is_mac() => crate::controls::system::open(net::FLYOUT),
                     Some(BarHit::Net) => self.toggle_speed(i),
                     Some(h) => click(h, &self.tx, self.cfg.battery, self.quick_was_open),
                     None => {}

@@ -20,6 +20,10 @@ use crate::i18n::tr;
 use crate::log;
 use crate::taskmgr::sys::net_octets_each_way;
 
+/// Windows' own list of networks to join, which the mac dock's network
+/// button opens on a click.
+pub const FLYOUT: &str = "ms-availablenetworks:";
+
 /// The speed popup of a dock's network button: bytes each way at the last
 /// reading, and when.
 pub struct Speed {
