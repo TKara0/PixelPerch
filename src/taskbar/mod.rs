@@ -549,7 +549,7 @@ impl Host {
             fading: Vec::new(),
             tray: None,
             tray_view: traybar::TrayView::default(),
-            tip: tip::Tip::default(),
+            tip: tip::Tip::new(cfg.taskbar.is_mac()),
             peek: None,
             aim: None,
             aim_wait: None,
@@ -1332,6 +1332,9 @@ impl Host {
         }
         self.bars[i].show_hover(part, &self.theme);
         self.peek_follows(i, part);
+        if self.cfg.is_mac() {
+            self.mac_label(i, part);
+        }
     }
 }
 

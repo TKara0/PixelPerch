@@ -346,7 +346,8 @@ impl Host {
     /// One button per app, for a bar at `scale`.
     pub(super) fn task_cells(&mut self, i: usize) -> Vec<TaskCell> {
         let scale = self.bars[i].monitor.scale;
-        let px = icons::native_icon_px(ICON, scale);
+        // The mac style draws larger icons, so it takes them at a larger size.
+        let px = icons::native_icon_px(ICON * self.bars[i].mac_icons(), scale);
         let large_px = LARGE_PX.max(icons::native_icon_px(ICON * 2.0, scale));
         let active = self.tasks.active();
         let groups = self.bar_groups(i);
@@ -361,6 +362,7 @@ impl Host {
                 large,
                 badge: badges::label(unread),
                 running: !g.windows.is_empty(),
+                pinned: g.pin.is_some(),
                 active: active.is_some_and(|a| g.windows.contains(&a)),
                 flashing: g.flashing,
             });
@@ -800,6 +802,11 @@ impl Host {
             [one] => self.tasks.window(*one).map(|w| w.title.clone()).filter(|t| !t.is_empty()).unwrap_or(name),
             many => trf("{} — {} windows", &[&name, &many.len()]),
         }
+    }
+
+    /// The name of the app on button `g` of dock `i`: the mac style's label.
+    pub(super) fn app_name(&self, i: usize, g: usize) -> String {
+        self.bar_groups(i).get(g).map(|group| self.group_name(group)).unwrap_or_default()
     }
 
     /// Keeps an open windows list in step with the app's windows.

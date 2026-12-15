@@ -38,13 +38,33 @@ const MAX_W: f32 = 360.0;
 const MAX_LINES: usize = 4;
 const GAP: f32 = 8.0;
 
+/// The mac style's label: a pill, a little roomier.
+const ROUND_RADIUS: f32 = 14.0;
+const ROUND_PAD_X: f32 = 12.0;
+
+/// The corners' radius (DIP) of a tip `h` DIP high: a round one is a pill.
+fn radius_of(round: bool, h: f32) -> f32 {
+    if round { (h / 2.0).min(ROUND_RADIUS) } else { RADIUS }
+}
+
+/// The side padding (DIP).
+fn pad_x(round: bool) -> f32 {
+    if round { ROUND_PAD_X } else { PAD_X }
+}
+
 /// The tip, when one is up.
 #[derive(Default)]
 pub struct Tip {
     shown: Option<TipWindow>,
+    /// The mac style's pill rather than the classic small label.
+    round: bool,
 }
 
 impl Tip {
+    pub fn new(round: bool) -> Tip {
+        Tip { shown: None, round }
+    }
+
     /// Shows `text` beside `anchor` (screen px), toward the middle of the
     /// screen; replaces any tip up. Nothing shows for empty text.
     #[allow(clippy::too_many_arguments)]
@@ -54,7 +74,7 @@ impl Tip {
         if lines.is_empty() {
             return;
         }
-        match TipWindow::open(dev, cache, theme, &lines, anchor, mon, side) {
+        match TipWindow::open(dev, cache, theme, &lines, anchor, mon, side, self.round) {
             Ok(t) => self.shown = Some(t),
             Err(e) => log::debug(&format!("taskbar tip failed: {e}")),
         }
@@ -84,14 +104,15 @@ impl Tip {
 }
 
 /// Draws `lines` on a tip's surface; the widest line's width (DIP).
-fn draw_lines(dev: &RenderDevice, cache: &TextCache, theme: &Theme, visual: &IslandVisual, scale: f32, lines: &[String]) -> Result<f32> {
+fn draw_lines(dev: &RenderDevice, cache: &TextCache, theme: &Theme, visual: &IslandVisual, scale: f32, lines: &[String], round: bool) -> Result<f32> {
+    let pad_x = pad_x(round);
     let st = TextStyle { size: TEXT, color: theme.text, align: Align::Left, ..TextStyle::default() };
     let mut widest = 0.0f32;
     draw_on(visual.content_surface(), &dev.dwrite, cache, theme, scale, |p| {
         for (k, line) in lines.iter().enumerate() {
-            let tw = p.text_width(line, &st).min(MAX_W - 2.0 * PAD_X);
+            let tw = p.text_width(line, &st).min(MAX_W - 2.0 * pad_x);
             widest = widest.max(tw);
-            p.text(line, RectF { x: PAD_X, y: PAD_Y + k as f32 * LINE_H, w: tw + 1.0, h: LINE_H }, &st);
+            p.text(line, RectF { x: pad_x, y: PAD_Y + k as f32 * LINE_H, w: tw + 1.0, h: LINE_H }, &st);
         }
     })?;
     Ok(widest)
@@ -106,6 +127,7 @@ struct TipWindow {
     hwnd: HWND,
     visual: IslandVisual,
     lines: usize,
+    round: bool,
     /// Its width (px): words drawn again never make it narrower, so it
     /// doesn't jump about as numbers change.
     w: i32,
@@ -135,7 +157,8 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
 }
 
 impl TipWindow {
-    fn open(dev: &RenderDevice, cache: &TextCache, theme: &Theme, lines: &[String], anchor: RectI, mon: &MonitorInfo, side: Side) -> Result<TipWindow> {
+    #[allow(clippy::too_many_arguments)]
+    fn open(dev: &RenderDevice, cache: &TextCache, theme: &Theme, lines: &[String], anchor: RectI, mon: &MonitorInfo, side: Side, round: bool) -> Result<TipWindow> {
         register_class();
         let s = mon.scale;
         let px = |v: f32| (v * s).round() as i32;
@@ -155,9 +178,9 @@ impl TipWindow {
             visual.set_theme(theme)?;
             visual.resize_content(dev, max_w as f32, h as f32)?;
             // Drawn first at the widest; the glass then fits the text.
-            let widest = draw_lines(dev, cache, theme, &visual, s, lines)?;
-            let w = px(widest.ceil() + 2.0 * PAD_X).min(max_w);
-            visual.set_shape(Vector2 { x: w as f32, y: h as f32 }, Vector2 { x: 0.0, y: 0.0 }, RADIUS * s, None, 0.0, false)?;
+            let widest = draw_lines(dev, cache, theme, &visual, s, lines, round)?;
+            let w = px(widest.ceil() + 2.0 * pad_x(round)).min(max_w);
+            visual.set_shape(Vector2 { x: w as f32, y: h as f32 }, Vector2 { x: 0.0, y: 0.0 }, radius_of(round, h_dip) * s, None, 0.0, false)?;
             let r = geometry::beside(anchor, w, h, mon.rect, px(GAP), side);
             let (ox, oy) = pop_origin(r, anchor);
             visual.pop(Vector2 { x: ox, y: oy }, true)?;
@@ -167,7 +190,7 @@ impl TipWindow {
             Ok((visual, w))
         })();
         match built {
-            Ok((visual, w)) => Ok(TipWindow { hwnd, visual, lines: lines.len(), w }),
+            Ok((visual, w)) => Ok(TipWindow { hwnd, visual, lines: lines.len(), round, w }),
             Err(e) => {
                 unsafe {
                     let _ = DestroyWindow(hwnd);
@@ -184,14 +207,15 @@ impl TipWindow {
     fn redraw(&mut self, dev: &RenderDevice, cache: &TextCache, theme: &Theme, lines: &[String], anchor: RectI, mon: &MonitorInfo, side: Side) -> Result<()> {
         let s = mon.scale;
         let px = |v: f32| (v * s).round() as i32;
-        let widest = draw_lines(dev, cache, theme, &self.visual, s, lines)?;
-        let w = px(widest.ceil() + 2.0 * PAD_X).min(px(MAX_W)).max(self.w);
+        let widest = draw_lines(dev, cache, theme, &self.visual, s, lines, self.round)?;
+        let w = px(widest.ceil() + 2.0 * pad_x(self.round)).min(px(MAX_W)).max(self.w);
         if w == self.w {
             return Ok(());
         }
         self.w = w;
-        let h = px(2.0 * PAD_Y + lines.len() as f32 * LINE_H);
-        self.visual.set_shape(Vector2 { x: w as f32, y: h as f32 }, Vector2 { x: 0.0, y: 0.0 }, RADIUS * s, None, 0.0, false)?;
+        let h_dip = 2.0 * PAD_Y + lines.len() as f32 * LINE_H;
+        let h = px(h_dip);
+        self.visual.set_shape(Vector2 { x: w as f32, y: h as f32 }, Vector2 { x: 0.0, y: 0.0 }, radius_of(self.round, h_dip) * s, None, 0.0, false)?;
         let r = geometry::beside(anchor, w, h, mon.rect, px(GAP), side);
         unsafe { SetWindowPos(self.hwnd, Some(HWND_TOPMOST), r.left, r.top, w, h, SWP_NOACTIVATE) }
     }
@@ -208,6 +232,17 @@ impl Drop for TipWindow {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_mac_label_is_a_pill_and_the_classic_one_is_as_it_was() {
+        assert_eq!((radius_of(false, 28.0), pad_x(false)), (RADIUS, PAD_X));
+        // One line is 28 DIP high: its radius is half of that.
+        assert_eq!(radius_of(true, 2.0 * PAD_Y + LINE_H), 14.0);
+        assert_eq!(radius_of(true, 20.0), 10.0, "never more than half its height");
+        // Many lines stay a rounded rectangle.
+        assert_eq!(radius_of(true, 2.0 * PAD_Y + 4.0 * LINE_H), ROUND_RADIUS);
+        assert!(pad_x(true) > pad_x(false));
+    }
 
     #[test]
     fn a_tip_keeps_its_first_lines_without_blanks() {

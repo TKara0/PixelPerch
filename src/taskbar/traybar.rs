@@ -327,6 +327,20 @@ impl Host {
         self.tip.update(&self.dev, &self.text, &self.theme, &words, anchor, &mon, self.side);
     }
 
+    /// The mac style names an app the moment the pointer is on its button,
+    /// before it has rested: its previews, once they open, take the label's
+    /// place (see `on_bar_hover`).
+    pub(super) fn mac_label(&mut self, i: usize, part: Option<BarHit>) {
+        let Some(BarHit::Task(g)) = part else { return };
+        if self.peek.is_some() || self.flyout.is_some() || self.press.is_some() {
+            return;
+        }
+        let Some(anchor) = self.bars[i].part_on_screen(BarHit::Task(g)) else { return };
+        let text = self.app_name(i, g);
+        let mon = self.bars[i].monitor.clone();
+        self.tip.show(&self.dev, &self.text, &self.theme, &text, anchor, &mon, self.side);
+    }
+
     /// The pointer has rested on a part of dock `i`: its tip (and, on a tray
     /// icon, the hover its app may want).
     pub(super) fn on_bar_hover(&mut self, i: usize) {
@@ -338,6 +352,10 @@ impl Host {
         if let BarHit::Task(g) = part
             && self.show_peek(i, g)
         {
+            return;
+        }
+        // The mac style's label is up already; what is left is the previews.
+        if self.cfg.is_mac() && matches!(part, BarHit::Task(_)) && self.tip.is_shown() {
             return;
         }
         let text = match part {

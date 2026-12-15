@@ -99,6 +99,8 @@ const CHEVRON: f32 = 12.0;
 const PILL_THICK: f32 = 3.0;
 const PILL_RUNNING: f32 = 6.0;
 const PILL_ACTIVE: f32 = 16.0;
+/// The mac style's dot under a running app (DIP).
+const DOT: f32 = 5.0;
 /// Behind the app in front, and behind one asking for attention.
 const ACTIVE_ALPHA: u8 = 0x1E;
 const FLASH_ALPHA: u8 = 0x60;
@@ -242,6 +244,8 @@ pub struct TaskCell {
     /// Unread notifications, as its badge says it.
     pub badge: Option<String>,
     pub running: bool,
+    /// It is one of the dock's pins.
+    pub pinned: bool,
     /// One of its windows is in front.
     pub active: bool,
     /// One of its windows asks for attention.
@@ -413,7 +417,7 @@ fn region_in(dock: RectI, window: RectI) -> RectI {
 impl Bar {
     /// A dock on `side` of `mon`. It shows on its first draw.
     pub fn new(dev: &RenderDevice, mon: &MonitorInfo, cfg: &TaskbarCfg, side: Side) -> Result<Bar> {
-        let (thick, gap) = (cfg.height_dip(), cfg.gap_dip());
+        let (thick, gap) = (cfg.thick_dip(), cfg.gap_dip());
         let notch = cfg.shape == BarShape::Notch;
         let hang = notch.then(|| edge_of(side));
         let full = cfg.width == crate::config::BarWidth::Full;
@@ -455,7 +459,7 @@ impl Bar {
             edge_touched: false,
             side,
             thick,
-            icons: icon_scale(cfg.icon_scale(), thick),
+            icons: icon_scale(cfg.icon_factor(), thick),
             gap,
             hang,
             full,
@@ -464,6 +468,12 @@ impl Bar {
         bar.place(dev)?;
         drop::accept(hwnd);
         Ok(bar)
+    }
+
+    /// How much larger than 20 DIP the mac style draws app icons: 1 for the
+    /// classic style, which scales what it has.
+    pub fn mac_icons(&self) -> f32 {
+        if self.mac { self.icons } else { 1.0 }
     }
 
     /// Takes the dock's strip on its monitor's edge (again after a monitor
@@ -702,6 +712,7 @@ impl Bar {
         let contents = Contents {
             no_start: !scene.start,
             tasks: scene.tasks.len(),
+            pinned: if self.mac { scene.tasks.iter().take_while(|t| t.pinned).count() } else { 0 },
             tray: scene.tray.len(),
             chevron: scene.chevron.is_some(),
             search: scene.search,
@@ -985,14 +996,9 @@ fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look
         p.icon(GLYPH_MORE, more, ICON * 0.75 * look.icons, theme.text);
     }
     let faint = Rgba(theme.subtext.0, theme.subtext.1, theme.subtext.2, 0x50);
-    let d = parts.divider;
-    let line = if side.is_vertical() {
-        RectF { x: d.x + d.w * 0.3, y: d.y + d.h / 2.0, w: d.w * 0.4, h: 1.0 }
-    } else {
-        RectF { x: d.x + d.w / 2.0, y: d.y + d.h * 0.3, w: 1.0, h: d.h * 0.4 }
-    };
-    if d.w > 0.0 && d.h > 0.0 {
-        p.round_rect(line, 0.5, faint);
+    thin_line(p, parts.divider, side, faint);
+    if let Some(split) = parts.split {
+        thin_line(p, split, side, faint);
     }
     if let (Some(cell), Some(open)) = (parts.chevron, scene.chevron) {
         p.icon(chevron_glyph(side, open), cell, CHEVRON, theme.text);
@@ -1034,6 +1040,18 @@ fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look
     }
 }
 
+/// The thin line across a divider's slot.
+fn thin_line(p: &mut Painter, d: RectF, side: Side, c: Rgba) {
+    let line = if side.is_vertical() {
+        RectF { x: d.x + d.w * 0.3, y: d.y + d.h / 2.0, w: d.w * 0.4, h: 1.0 }
+    } else {
+        RectF { x: d.x + d.w / 2.0, y: d.y + d.h * 0.3, w: 1.0, h: d.h * 0.4 }
+    };
+    if d.w > 0.0 && d.h > 0.0 {
+        p.round_rect(line, 0.5, c);
+    }
+}
+
 /// The "Show desktop" strip's short line across the dock, like the divider.
 fn desktop_mark(cell: RectF, side: Side) -> RectF {
     const W: f32 = 2.0;
@@ -1050,7 +1068,7 @@ fn task(p: &mut Painter, cell: RectF, t: &TaskCell, accent: Rgba, look: &Look) {
     let (theme, side) = (look.theme, look.side);
     let back = if t.flashing {
         Some(Rgba(accent.0, accent.1, accent.2, FLASH_ALPHA))
-    } else if t.active {
+    } else if t.active && !look.mac {
         Some(Rgba(theme.text.0, theme.text.1, theme.text.2, ACTIVE_ALPHA))
     } else {
         None
@@ -1073,8 +1091,13 @@ fn task(p: &mut Painter, cell: RectF, t: &TaskCell, accent: Rgba, look: &Look) {
     }
     if t.running {
         let c = if t.active { accent } else { theme.subtext };
-        let pill = pill_rect(cell, side, t.active, zoom);
-        p.round_rect(pill, PILL_THICK / 2.0, c);
+        if look.mac {
+            let dot = dot_rect(cell, side, zoom);
+            p.circle(dot.x + dot.w / 2.0, dot.y + dot.h / 2.0, DOT / 2.0, c);
+        } else {
+            let pill = pill_rect(cell, side, t.active, zoom);
+            p.round_rect(pill, PILL_THICK / 2.0, c);
+        }
     }
 }
 
@@ -1135,12 +1158,25 @@ fn pill_rect(cell: RectF, side: Side, active: bool, zoom: f32) -> RectF {
     let len = if active { PILL_ACTIVE } else { PILL_RUNNING };
     let across = if side.is_vertical() { cell.w } else { cell.h };
     let inset = ((across - highlight_rect(cell, side, zoom).w) / 2.0 - PILL_THICK) / 2.0;
+    mark_at(cell, side, len, PILL_THICK, inset)
+}
+
+/// The mac style's dot: centred between the icon and the screen-edge side.
+fn dot_rect(cell: RectF, side: Side, zoom: f32) -> RectF {
+    let across = if side.is_vertical() { cell.w } else { cell.h };
+    let inset = (((across - ICON * zoom) / 2.0 - DOT) / 2.0).max(1.0);
+    mark_at(cell, side, DOT, DOT, inset)
+}
+
+/// A mark `len` along the cell and `thick` across, `inset` in from the side
+/// facing the screen's edge, centred along the cell.
+fn mark_at(cell: RectF, side: Side, len: f32, thick: f32, inset: f32) -> RectF {
     if side.is_vertical() {
-        let x = if side == Side::Left { cell.x + inset } else { cell.x + cell.w - inset - PILL_THICK };
-        RectF { x, y: cell.y + (cell.h - len) / 2.0, w: PILL_THICK, h: len }
+        let x = if side == Side::Left { cell.x + inset } else { cell.x + cell.w - inset - thick };
+        RectF { x, y: cell.y + (cell.h - len) / 2.0, w: thick, h: len }
     } else {
-        let y = if side == Side::Top { cell.y + inset } else { cell.y + cell.h - inset - PILL_THICK };
-        RectF { x: cell.x + (cell.w - len) / 2.0, y, w: len, h: PILL_THICK }
+        let y = if side == Side::Top { cell.y + inset } else { cell.y + cell.h - inset - thick };
+        RectF { x: cell.x + (cell.w - len) / 2.0, y, w: len, h: thick }
     }
 }
 
@@ -1474,6 +1510,61 @@ mod tests {
     }
 
     #[test]
+    fn the_mac_dot_sits_between_the_icon_and_the_screen_edge() {
+        let cell = RectF { x: 100.0, y: 0.0, w: 46.8, h: 70.0 };
+        let icon = centred(cell, ICON * 1.3);
+        let d = dot_rect(cell, Side::Bottom, 1.3);
+        assert_eq!((d.w, d.h), (DOT, DOT));
+        assert!(d.y > icon.y + icon.h && d.y + d.h < cell.y + cell.h, "{d:?} under {icon:?}");
+        assert!((d.x + d.w / 2.0 - (cell.x + cell.w / 2.0)).abs() < 1e-4, "centred");
+        // Facing the other edges.
+        assert!(dot_rect(cell, Side::Top, 1.3).y + DOT < icon.y);
+        let tall = RectF { x: 0.0, y: 100.0, w: 70.0, h: 46.8 };
+        assert!(dot_rect(tall, Side::Left, 1.3).x + DOT < centred(tall, ICON * 1.3).x);
+        assert!(dot_rect(tall, Side::Right, 1.3).x > centred(tall, ICON * 1.3).x + ICON * 1.3);
+        // Never inside the icon, however far it has grown.
+        let big = dot_rect(cell, Side::Bottom, 2.5);
+        assert!(big.y >= cell.y + cell.h / 2.0);
+    }
+
+    #[test]
+    fn the_classic_pill_is_still_where_it_was() {
+        let cell = RectF { x: 0.0, y: 0.0, w: 36.0, h: 58.0 };
+        let p = pill_rect(cell, Side::Bottom, true, 1.0);
+        assert_eq!((p.w, p.h, p.x), (PILL_ACTIVE, PILL_THICK, 10.0));
+        assert_eq!(p.y, 58.0 - ((58.0 - HIGHLIGHT) / 2.0 - PILL_THICK) / 2.0 - PILL_THICK);
+        assert_eq!(pill_rect(cell, Side::Bottom, false, 1.0).w, PILL_RUNNING);
+    }
+
+    #[test]
+    fn the_line_between_pins_and_the_others_is_no_button() {
+        let p = layout_dock(60.0, 1536.0, false, Contents { tasks: 5, pinned: 2, ..Contents::default() }, BUTTON_W * 1.3);
+        let hits = hits_of(&p);
+        let split = p.split.expect("the line");
+        let tasks: Vec<usize> = hits.iter().filter_map(|(_, h)| if let BarHit::Task(i) = h { Some(*i) } else { None }).collect();
+        assert_eq!(tasks, [0, 1, 2, 3, 4], "buttons are counted without the line (Win+1..9 and dragging go by them)");
+        assert_eq!(hit_at(&hits, split.x + split.w / 2.0, 30.0), None, "the pointer on the line is on nothing");
+        assert_eq!(hit_at(&hits, p.tasks[2].x + 1.0, 30.0), Some(BarHit::Task(2)));
+    }
+
+    #[test]
+    fn dragging_finds_the_same_buttons_with_the_line_in_between() {
+        use super::super::drag::slot_at;
+        let p = layout_dock(60.0, 1536.0, false, Contents { tasks: 5, pinned: 2, ..Contents::default() }, BUTTON_W * 1.3);
+        let split = p.split.expect("the line");
+        let plain = layout_dock(60.0, 1536.0, false, Contents { tasks: 5, ..Contents::default() }, BUTTON_W * 1.3);
+        // Each button is found where its cell is, in the dock's order, as without the line.
+        for (k, cell) in p.tasks.iter().enumerate() {
+            assert_eq!(slot_at(&p.tasks, cell.x + cell.w / 2.0, false), Some(k));
+            assert_eq!(slot_at(&plain.tasks, plain.tasks[k].x + 1.0, false), Some(k));
+        }
+        // On the line itself, the next button: a pin dragged there stays a pin,
+        // an app dragged there stays among the others.
+        assert_eq!(slot_at(&p.tasks, split.x + split.w / 2.0, false), Some(2));
+        assert_eq!(slot_at(&p.tasks, 9999.0, false), Some(4));
+    }
+
+    #[test]
     fn the_running_pill_faces_the_screen_edge_and_grows_when_active() {
         let v = RectF { x: 0.0, y: 100.0, w: 40.0, h: 36.0 };
         assert_eq!(pill_rect(v, Side::Left, true, 1.0), RectF { x: 1.5, y: 110.0, w: 3.0, h: 16.0 });
@@ -1523,16 +1614,20 @@ mod tests {
             large: Some(shot::app_icon(p, 80, glyph, c)),
             badge: badge.map(Into::into),
             running,
+            pinned: false,
             active,
             flashing: false,
         };
-        let contents = Contents { no_start: false, search: true, tasks: 8, tray: 0, chevron: true, mic: true, lang: true, net: true, sound: false, net_speed: true, quick: false, battery: true, clock: true, desktop: true };
-        let w = layout_dock(THICK, 1200.0, false, contents, BUTTON_W).len.ceil();
+        let contents = Contents { no_start: false, search: true, tasks: 8, tray: 0, chevron: true, mic: true, lang: true, net: true, sound: false, net_speed: true, quick: false, battery: true, clock: true, desktop: true, pinned: 0 };
+        // The mac style: a fourth thicker, icons 30% larger, four pinned.
+        let (base, icons) = if mac { (THICK * 1.25, 1.3) } else { (THICK, 1.0) };
+        let (button, contents) = (BUTTON_W * icons, Contents { pinned: if mac { 4 } else { 0 }, ..contents });
+        let w = layout_dock(base, 1200.0, false, contents, button).len.ceil();
         let lens = lens(w);
-        let thick = THICK + lens.swell();
-        let parts = layout_dock(thick, 1200.0, false, contents, BUTTON_W).moved(0.0, h - thick);
+        let thick = base + lens.swell();
+        let parts = layout_dock(thick, 1200.0, false, contents, button).moved(0.0, h - thick);
         shot::clear(name, w as u32, h as u32, |p| {
-            let tasks = vec![
+            let mut tasks = vec![
                 app(p, '\u{E8B7}', Rgba(0xEA, 0xB3, 0x08, 0xFF), (true, false), None),
                 app(p, '\u{E774}', Rgba(0x3B, 0x82, 0xF6, 0xFF), (true, true), None),
                 app(p, '\u{E715}', Rgba(0x0E, 0xA5, 0xA5, 0xFF), (true, false), Some("3")),
@@ -1542,6 +1637,9 @@ mod tests {
                 app(p, '\u{E756}', Rgba(0x22, 0x2A, 0x3A, 0xFF), (true, false), None),
                 app(p, '\u{E7FC}', Rgba(0x22, 0xC5, 0x5E, 0xFF), (false, false), None),
             ];
+            if mac {
+                tasks.iter_mut().take(4).for_each(|t| t.pinned = true);
+            }
             let theme = Theme::default();
             let scene = BarScene {
                 clock: Some(super::super::clock::clock_text()),
@@ -1563,7 +1661,7 @@ mod tests {
                 desktop: true,
                 desktop_line: true,
             };
-            let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 0.5, icons: 1.0, radius: radius_of(mac, false, 8.0), mac };
+            let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 0.5, icons, radius: radius_of(mac, false, 8.0), mac };
             paint(p, &parts, RectF { x: 0.0, y: h - thick, w, h: thick }, &scene, &look);
         });
     }
@@ -1577,7 +1675,7 @@ mod tests {
     #[test]
     #[ignore = "a picture of the mac style, to look at"]
     fn picture_dock_mac() {
-        picture_in("dock-mac", THICK, |_| Lens::default(), true);
+        picture_in("dock-mac", THICK * 1.25, |_| Lens::default(), true);
     }
 
     /// The pointer going along the dock: from 0.08 to 0.68 of it.

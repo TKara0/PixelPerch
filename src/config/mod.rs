@@ -524,6 +524,10 @@ pub enum BarShape {
     Island,
 }
 
+/// What the mac style makes of the chosen thickness and icon size.
+const MAC_THICKER: f32 = 1.25;
+const MAC_ICONS: f32 = 1.3;
+
 /// How the dock looks: the usual one, or a floating one in the manner of
 /// macOS' dock. Positions, hiding and screens are the same for both.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
@@ -672,6 +676,17 @@ impl TaskbarCfg {
 
     pub fn is_mac(&self) -> bool {
         self.style == BarStyle::Mac
+    }
+
+    /// The dock's thickness (DIP): the mac style is a fourth thicker than set.
+    pub fn thick_dip(&self) -> f32 {
+        if self.is_mac() { self.height_dip() * MAC_THICKER } else { self.height_dip() }
+    }
+
+    /// How much larger than usual the app icons are drawn: the mac style
+    /// draws them 30% larger than the size chosen.
+    pub fn icon_factor(&self) -> f32 {
+        if self.is_mac() { self.icon_scale() * MAC_ICONS } else { self.icon_scale() }
     }
 
     /// The shape the dock has: the mac style always floats.
@@ -967,6 +982,16 @@ mod tests {
         assert_eq!((m.bar_shape(), m.bar_width(), m.gap_dip()), (BarShape::Island, BarWidth::Fit, 12.0), "a notch and a full width are ignored");
         assert_eq!((m.shape, m.width), (BarShape::Notch, BarWidth::Full), "the chosen ones are kept as they are");
         assert!(parse("[taskbar]\nstyle = \"windows\"\n").is_err());
+    }
+
+    #[test]
+    fn the_mac_dock_is_thicker_and_its_icons_larger_than_set_and_classic_is_as_set() {
+        let set = TaskbarCfg { height: 48.0, icons: 120.0, ..TaskbarCfg::default() };
+        assert_eq!((set.thick_dip(), set.icon_factor()), (48.0, 1.2));
+        let mac = TaskbarCfg { style: BarStyle::Mac, ..set };
+        assert_eq!(mac.thick_dip(), 60.0);
+        assert!((mac.icon_factor() - 1.2 * 1.3).abs() < 1e-5, "it follows the chosen size");
+        assert_eq!(TaskbarCfg { style: BarStyle::Mac, ..TaskbarCfg::default() }.thick_dip(), 60.0);
     }
 
     #[test]
