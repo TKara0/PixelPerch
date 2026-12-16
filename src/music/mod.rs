@@ -5,6 +5,7 @@ pub mod empty;
 pub mod lyrics;
 pub mod panel;
 pub mod session;
+pub mod shortcuts;
 pub mod timeline;
 
 /// What the music panel needs to know about the session being shown.
