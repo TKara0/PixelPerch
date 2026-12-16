@@ -133,7 +133,25 @@ fn slider(table: &'static str, key: &'static str, min: f32, max: f32, step: f32,
     Control::Slider { table, key, min, max, step, unit, get }
 }
 
+/// Whether Settings has its rows about updates: in a copy that updates
+/// itself, and in the Store's, whose button opens the Store.
+const UPDATES_SHOWN: bool = crate::store::STORE || crate::update::ENABLED;
+
 pub fn pages() -> Vec<Page> {
+    let mut pages = all_pages();
+    if !UPDATES_SHOWN {
+        for page in &mut pages {
+            page.rows.retain(|r| !matches!(r.control, Control::Updates | Control::Toggle { table: "general", key: "updates", .. }));
+            // The card that said the version is gone.
+            if page.title == "Data & about" {
+                page.subtitle = concat!("PixelPerch ", env!("CARGO_PKG_VERSION"));
+            }
+        }
+    }
+    pages
+}
+
+fn all_pages() -> Vec<Page> {
     vec![
         Page {
             title: k!("General"),
@@ -662,14 +680,28 @@ mod tests {
 
     #[test]
     fn rows_are_grouped_into_cards() {
-        assert_eq!(cards_of("General"), [0..3, 3..8, 8..11, 11..12]);
+        let general = if UPDATES_SHOWN { [0..3, 3..8, 8..11, 11..12] } else { [0..2, 2..7, 7..10, 10..11] };
+        assert_eq!(cards_of("General"), general);
         // The theme cards stand alone; sizes and corners each have their own card.
         assert_eq!(cards_of("Appearance"), [0..1, 1..3, 3..7, 7..10]);
         let behaviour = cards_of("Behaviour");
         assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..3));
-        assert_eq!(cards_of("Data & about"), [0..1, 1..2]);
+        assert_eq!(cards_of("Data & about").len(), if UPDATES_SHOWN { 2 } else { 1 });
         let tabs = cards_of("Tabs");
         assert_eq!(tabs[0], 0..PANELS.len(), "tabs on and off share the first card");
+    }
+
+    #[test]
+    fn rows_about_updates_show_only_where_there_are_updates() {
+        let pages = pages();
+        let rows = || pages.iter().flat_map(|p| &p.rows);
+        let switch = rows().any(|r| matches!(r.control, Control::Toggle { table: "general", key: "updates", .. }));
+        let card = rows().any(|r| matches!(r.control, Control::Updates));
+        assert_eq!((switch, card), (UPDATES_SHOWN, UPDATES_SHOWN));
+        if !UPDATES_SHOWN {
+            let about = pages.iter().find(|p| p.title == "Data & about").expect("page");
+            assert!(about.subtitle.contains(env!("CARGO_PKG_VERSION")), "the version is still to be seen");
+        }
     }
 
     #[test]

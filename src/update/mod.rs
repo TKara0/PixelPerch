@@ -30,6 +30,10 @@ const FEED: &str = match option_env!("PIXELPERCH_FEED") {
     None => "https://github.com/Rover1218/PixelPerch/releases/latest/download/",
 };
 const SETUP: &str = "PixelPerch-Setup.exe";
+/// Off in this build. This is a fork, and the releases above are the
+/// original project's: their setup would take this program's place.
+pub const ENABLED: bool = false;
+const OFF: &str = "updates are off in this build";
 const EVERY: Duration = Duration::from_secs(10 * 60);
 /// After signing in, the network takes a moment.
 const FIRST: Duration = Duration::from_secs(20);
@@ -58,7 +62,7 @@ fn folder() -> PathBuf {
 
 /// UI thread: starts looking, or only when asked to (`by_itself` off).
 pub fn sync(by_itself: bool, tx: &EventSender) {
-    if STORE {
+    if STORE || !ENABLED {
         return;
     }
     TO_APP.set(Some(tx.clone()));
@@ -83,6 +87,9 @@ pub fn status() -> Status {
 pub fn check_now() {
     if STORE {
         return crate::controls::system::open("ms-windows-store://downloadsandupdates");
+    }
+    if !ENABLED {
+        return;
     }
     let sent = THREAD.with_borrow(|t| t.as_ref().is_some_and(|(_, ask)| ask.send(()).is_ok()));
     if sent && !matches!(status(), Status::Ready(_)) {
@@ -140,6 +147,9 @@ fn fetched(offer: &Offer) -> Option<Vec<u8>> {
 
 /// Looks at the newest release, and fetches its setup if it is newer.
 fn look(ready: &Option<Offer>) -> Result<Status, String> {
+    if !ENABLED {
+        return Err(OFF.into());
+    }
     let net = Net::new().map_err(|e| e.to_string())?;
     let json = net.json(&format!("{FEED}update.json")).map_err(|e| e.to_string())?.ok_or("no release to be found")?;
     let offer = match offer::read(json, offer::current()) {
@@ -161,6 +171,9 @@ fn look(ready: &Option<Offer>) -> Result<Status, String> {
 /// Starts the fetched setup; it waits for this program to end, takes its
 /// place and starts it again.
 pub fn install() -> Result<(), String> {
+    if !ENABLED {
+        return Err(tr("There is no update").into());
+    }
     let Status::Ready(offer) = status() else { return Err(tr("There is no update").into()) };
     // Once more: it has been lying there.
     let Some(file) = fetched(&offer) else {
@@ -205,8 +218,12 @@ pub fn finish() -> Option<Finished> {
     net::spawn("update-tidy", move || {
         // The setup that started us is about to end.
         for _ in 0..20 {
-            let setup = std::env::temp_dir().join(SETUP);
-            if (!setup.exists() || std::fs::remove_file(&setup).is_ok()) && std::fs::remove_dir_all(&dir).is_ok() {
+            // With updates off no setup of ours is there to remove.
+            let setup_gone = !ENABLED || {
+                let setup = std::env::temp_dir().join(SETUP);
+                !setup.exists() || std::fs::remove_file(&setup).is_ok()
+            };
+            if setup_gone && std::fs::remove_dir_all(&dir).is_ok() {
                 return;
             }
             std::thread::sleep(Duration::from_millis(500));
@@ -224,6 +241,18 @@ mod tests {
         let json = serde_json::from_str(offer::SIGNED).unwrap();
         let Found::Newer(o) = offer::read(json, [0, 0, 0]) else { panic!() };
         o
+    }
+
+    #[test]
+    fn with_updates_off_a_look_stops_before_the_network() {
+        assert_eq!(look(&None), Err(OFF.to_string()));
+        assert_eq!(look(&Some(offer())), Err(OFF.to_string()));
+    }
+
+    #[test]
+    fn with_updates_off_even_a_ready_update_is_not_installed() {
+        STATUS.set(Status::Ready(offer()));
+        assert_eq!(install(), Err(tr("There is no update").to_string()));
     }
 
     #[test]
