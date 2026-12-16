@@ -11,7 +11,7 @@ use windows::Win32::System::SystemInformation::GetTickCount64;
 use super::lyrics::{LyricLine, TrackQuery, current_line, fetch};
 use super::session::MusicService;
 use super::timeline::{estimate_position, steady_position};
-use super::{MediaSnapshot, MusicAction, empty};
+use super::{MediaSnapshot, MusicAction, empty, grid, shortcuts};
 use crate::config::Rgba;
 use crate::controls::audio::{AppVolume, Audio};
 use crate::events::{AppEvent, EventSender};
@@ -355,6 +355,10 @@ pub struct MusicPanel {
     last: Option<empty::Last>,
     places: Vec<empty::Place>,
     brands: Brands,
+    /// The user's Spotify shortcuts, in place of the record while nothing plays.
+    grid: grid::Grid,
+    /// This tab is the one the open island shows.
+    open: bool,
 }
 
 impl MusicPanel {
@@ -377,6 +381,8 @@ impl MusicPanel {
             last: None,
             places: Vec::new(),
             brands: Brands::default(),
+            grid: grid::Grid::default(),
+            open: false,
         }
     }
 
@@ -523,18 +529,29 @@ impl Panel for MusicPanel {
     }
 
     fn on_open(&mut self, ctx: &mut Ctx) {
+        self.open = true;
         if self.snap.is_none() {
-            self.places = empty::places(ctx.dev, &ctx.cfg.music.player, ctx.cfg.taskbar.pinned.as_deref().unwrap_or_default(), ctx.cfg.music.icons_only);
+            self.grid.show(ctx.tx, shortcuts::list());
+            if self.grid.is_empty() {
+                self.places = empty::places(ctx.dev, &ctx.cfg.music.player, ctx.cfg.taskbar.pinned.as_deref().unwrap_or_default(), ctx.cfg.music.icons_only);
+            }
         }
     }
 
     fn on_close(&mut self, _ctx: &mut Ctx) {
         self.drag = None;
+        self.open = false;
+        self.grid.hide();
     }
 
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
-        let Some(s) = self.snap.clone() else { return empty::draw(p, area, self.last.as_ref(), &self.places, &mut self.brands, hits) };
+        let Some(s) = self.snap.clone() else {
+            if self.grid.is_empty() {
+                return empty::draw(p, area, self.last.as_ref(), &self.places, &mut self.brands, hits);
+            }
+            return self.grid.draw(p, area, hits);
+        };
         let accent = self.accent(theme.accent);
         let now = now_ms();
         let key = (s.title.clone(), s.artist.clone());
@@ -596,6 +613,13 @@ impl Panel for MusicPanel {
                 }
                 false
             }
+            Action::Shortcut(i) => {
+                if let Some(target) = self.grid.target(*i, empty::spotify_is_here) {
+                    crate::controls::system::open(&target);
+                    ctx.tx.send(AppEvent::CloseIsland);
+                }
+                false
+            }
             Action::Music(m) => {
                 self.drag = None;
                 self.svc.act(*m);
@@ -650,6 +674,12 @@ impl Panel for MusicPanel {
                 if let (Some(s), None) = (before, snap) {
                     self.last = Some(empty::Last { title: s.title, artist: s.artist, art: self.art.clone() });
                     self.places = empty::places(ctx.dev, &ctx.cfg.music.player, ctx.cfg.taskbar.pinned.as_deref().unwrap_or_default(), ctx.cfg.music.icons_only);
+                    if self.open {
+                        self.grid.show(ctx.tx, shortcuts::list());
+                    }
+                }
+                if self.snap.is_some() {
+                    self.grid.hide();
                 }
                 self.update_art(ctx);
                 self.maybe_fetch_lyrics(ctx);
@@ -666,6 +696,7 @@ impl Panel for MusicPanel {
                     self.snap.is_some()
                 }
             }
+            AppEvent::Covers(covers) => self.grid.take(ctx.dev, covers),
             AppEvent::Lyrics { key, lines } => {
                 if self.lyrics_pending.as_ref() == Some(key) {
                     self.lyrics_pending = None;

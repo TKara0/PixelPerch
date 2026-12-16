@@ -1371,6 +1371,7 @@ impl App {
                 self.push_popup(PopupKind::Wifi { name, connected });
             }
             AppEvent::Media(_)
+            | AppEvent::Covers(_)
             | AppEvent::Lyrics { .. }
             | AppEvent::Weather { .. }
             | AppEvent::TimerEnded(_)

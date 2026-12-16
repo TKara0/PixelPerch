@@ -4,9 +4,6 @@
 //! oEmbed service, which needs no account; the covers are kept in
 //! `data\spotify\`.
 
-// Used once Settings and the Music tab show them.
-#![allow(dead_code)]
-
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};

@@ -46,6 +46,11 @@ const YOUTUBE: &str = "https://www.youtube.com/";
 const SITES: [(&str, &str); 2] = [("YouTube Music", YOUTUBE_MUSIC), ("YouTube", YOUTUBE)];
 const APPS_FOLDER: &str = "shell:AppsFolder\\";
 
+/// Whether the Spotify app is on this PC.
+pub fn spotify_is_here() -> bool {
+    APPS.iter().any(|(name, target)| *name == "Spotify" && opens(target))
+}
+
 /// Somewhere to start something.
 pub struct Place {
     name: Option<String>,

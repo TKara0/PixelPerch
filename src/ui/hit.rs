@@ -29,6 +29,8 @@ pub enum Action {
     Ai(usize),
     /// One of the places the empty Music tab offers.
     Listen(usize),
+    /// One of the Spotify shortcuts the empty Music tab offers.
+    Shortcut(usize),
     /// The music panel's volume bar (a drag region).
     VolumeBar,
     /// Set the speaker volume (0..=1), from the volume bar.
