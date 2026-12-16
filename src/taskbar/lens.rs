@@ -4,12 +4,13 @@
 pub const GROWTH: f32 = 0.35;
 /// How far the effect reaches, in buttons.
 const REACH: f32 = 2.0;
-/// The mac curve: the icon under the pointer grows by three quarters, the
-/// effect reaches three and a half buttons, and falls off like a bell.
+/// The mac curve: only the icon whose button the pointer is on grows, by
+/// three quarters with the pointer in the middle of it and not at all at its
+/// edge. A button reaches half its length from its centre.
 const MAC_GROWTH: f32 = 0.75;
-const MAC_REACH: f32 = 3.5;
-/// The bell's width: the square of its spread, in buttons. A button away
-/// the effect is still 72% in, two away 27%, three away 5%.
+const MAC_REACH: f32 = 0.5;
+/// The bell's width: the square of its spread, in buttons. Halfway from a
+/// mac button's middle to its edge the effect is still about 74% in.
 const BELL: f32 = 3.04;
 /// One frame, and how much the effect comes or goes in it.
 pub const FRAME_MS: u32 = 15;
@@ -147,20 +148,46 @@ mod tests {
     }
 
     #[test]
-    fn the_mac_curve_is_a_bell_three_quarters_tall_and_wider_than_the_classic() {
+    fn only_the_mac_icon_under_the_pointer_grows() {
+        let cell = 46.8;
+        let centres = [0.5, 1.5, 2.5].map(|k| k * cell);
+        let scales = |at: f32| centres.map(|c| Lens::full(at).scale_by(&MAC, c, cell));
+        let [left, middle, right] = scales(centres[1]);
+        assert_eq!((left, right), (1.0, 1.0));
+        assert!((middle - 1.75).abs() < 1e-5);
+        // Anywhere on the middle button, not only at its centre.
+        for k in 1..100 {
+            let [left, middle, right] = scales(cell * (1.0 + k as f32 / 100.0));
+            assert_eq!((left, right), (1.0, 1.0), "{k}% along the middle button");
+            assert!(middle > 1.0, "{k}% along the middle button");
+        }
+    }
+
+    #[test]
+    fn no_mac_icon_grows_with_the_pointer_between_buttons_or_past_them() {
+        use super::super::layout::{BUTTON_W, Contents, DOCK_PAD, layout_dock};
+        let contents = Contents { search: true, tasks: 5, pinned: 2, chevron: true, ..Contents::default() };
+        let parts = layout_dock(62.8, 2000.0, false, contents, BUTTON_W * 1.3);
+        let split = parts.split.unwrap();
+        let cells: Vec<_> = [parts.start, parts.search.unwrap()].into_iter().chain(parts.tasks.clone()).collect();
+        for at in [DOCK_PAD / 2.0, split.x + split.w / 2.0, parts.divider.x + parts.divider.w / 2.0, parts.len - 1.0] {
+            for c in &cells {
+                assert_eq!(Lens::full(at).scale_by(&MAC, c.x + c.w / 2.0, c.w), 1.0, "pointer at {at}, {c:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_mac_curve_is_three_quarters_tall_and_ends_at_the_buttons_edge() {
         let l = Lens::full(100.0);
         let at = |buttons: f32| l.scale_by(&MAC, 100.0 + buttons * 46.8, 46.8);
         assert!((at(0.0) - 1.75).abs() < 1e-5, "the icon under the pointer: three quarters larger");
-        // A button away it is still most of the way, then it falls away.
-        assert!((at(1.0) - 1.0) / 0.75 > 0.7 && (at(1.0) - 1.0) / 0.75 < 0.75);
-        assert!((at(2.0) - 1.0) / 0.75 > 0.25 && (at(2.0) - 1.0) / 0.75 < 0.3);
-        assert!(at(3.0) > 1.0 && at(3.0) < 1.06);
-        assert_eq!((at(3.5), at(7.0)), (1.0, 1.0));
-        // Smooth: it never jumps, and never grows with the distance.
-        let curve: Vec<f32> = (0..=350).map(|k| at(k as f32 / 100.0)).collect();
-        assert!(curve.windows(2).all(|w| w[1] <= w[0] + 1e-6 && w[0] - w[1] < 0.02), "{curve:?}");
-        // Wider and taller than the classic one.
-        assert!(l.scale_by(&MAC, 100.0 + 2.5 * 36.0, 36.0) > 1.0 && l.scale(100.0 + 2.5 * 36.0, 36.0) == 1.0);
+        assert_eq!((at(0.5001), at(1.0), at(3.5)), (1.0, 1.0, 1.0));
+        // Smooth: down to next to nothing at the edge without a jump, so one
+        // icon has shrunk by the time the next starts to grow.
+        let curve: Vec<f32> = (0..=500).map(|k| at(k as f32 / 1000.0)).collect();
+        assert!(curve.windows(2).all(|w| w[1] <= w[0] + 1e-6 && w[0] - w[1] < 0.01), "{curve:?}");
+        assert!(at(0.499) < 1.01);
         // Not in yet: nothing.
         assert_eq!(Lens { strength: 0.0, ..l }.scale_by(&MAC, 100.0, 46.8), 1.0);
         // Coming in, it is in between.
