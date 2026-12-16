@@ -29,6 +29,20 @@ use crate::i18n::{tr, trf};
 
 /// The least size of the icon drawn grown under the pointer (px).
 const LARGE_PX: i32 = 48;
+/// How much the mac dock lets the larger icon be stretched to the size it
+/// grows to, to keep to `LARGE_PX`.
+const STRETCH: f32 = 1.2;
+
+/// The size (px) the mac dock takes the larger icon at, when the icon grows
+/// to `dip` on a screen at `scale`: `LARGE_PX` when that is stretched by at
+/// most `STRETCH` (asked at 48 px the shell leaves the dock about 3 MB less
+/// in memory than at 64 px, measured at 125%), else the stock size nearest
+/// to what it grows to. Only a screen at 125% is changed by this, as
+/// beyond it the icon grows past `LARGE_PX` times `STRETCH`, and below it
+/// 48 px is already the nearest.
+fn mac_large_px(dip: f32, scale: f32) -> i32 {
+    if dip * scale <= LARGE_PX as f32 * STRETCH { LARGE_PX } else { LARGE_PX.max(icons::native_icon_px(dip, scale)) }
+}
 /// The windows flyout lists at most this many.
 const MAX_ROWS: usize = 12;
 /// Segoe Fluent Icons' close glyph.
@@ -349,8 +363,11 @@ impl Host {
         // The mac style draws larger icons, so it takes them at a larger size.
         let px = icons::native_icon_px(ICON * self.bars[i].mac_icons(), scale);
         // The larger one is as large as an icon gets under the pointer.
-        let biggest = if self.cfg.is_mac() { self.bars[i].peak_icons() } else { 2.0 };
-        let large_px = LARGE_PX.max(icons::native_icon_px(ICON * biggest, scale));
+        let large_px = if self.cfg.is_mac() {
+            mac_large_px(ICON * self.bars[i].peak_icons(), scale)
+        } else {
+            LARGE_PX.max(icons::native_icon_px(ICON * 2.0, scale))
+        };
         let active = self.tasks.active();
         let groups = self.bar_groups(i);
         let (now, pace) = (std::time::Instant::now(), self.cfg.speed.pace());
@@ -1012,6 +1029,31 @@ impl Host {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_mac_dock_takes_the_shells_48_px_where_that_is_stretched_little() {
+        use super::{ICON, LARGE_PX, icons, mac_large_px};
+        // As it grows with its default icons: 20 DIP, 1.3 times, 1.75 times.
+        let grown = ICON * 1.3 * 1.75;
+        assert_eq!(mac_large_px(grown, 1.0), 48, "45.5 px: 48 was what it took");
+        assert_eq!(mac_large_px(grown, 1.25), 48, "56.9 px: stretched 1.19 times, 64 before");
+        assert_eq!(mac_large_px(grown, 1.5), 64, "68 px: 48 would show");
+        assert_eq!(mac_large_px(grown, 1.75), 64);
+        assert_eq!(mac_large_px(grown, 2.0), 64);
+        // Larger icons at 125% are 64 too, as they were.
+        assert_eq!(mac_large_px(ICON * 1.43 * 1.75, 1.25), 64);
+        // Never larger than before, never stretched past the allowance where 64 would not do.
+        for scale_k in 20..=80 {
+            for dip_k in 30..=100 {
+                let (scale, dip) = (scale_k as f32 * 0.05, dip_k as f32 * 0.5);
+                let (was, now) = (LARGE_PX.max(icons::native_icon_px(dip, scale)), mac_large_px(dip, scale));
+                assert!(now <= was && now >= LARGE_PX, "{scale} {dip}: {now} against {was}");
+                if now != was {
+                    assert!(dip * scale / now as f32 <= 1.2 + 1e-4, "{scale} {dip}: stretched too far");
+                }
+            }
+        }
+    }
+
     #[test]
     fn a_web_app_opens_as_itself_and_not_its_browser() {
         let chrome = r"C:\Program Files\Google\Chrome\Application\chrome.exe";
