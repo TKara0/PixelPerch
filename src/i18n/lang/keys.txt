@@ -15,7 +15,9 @@ Add a reminder, e.g. Meeting 15:30
 Add a task, e.g. Pay rent friday
 Add a time, like 6pm or tomorrow
 Add your own
+Added {} ✓
 Airplane mode
+Album
 All
 All apps
 All day
@@ -32,6 +34,7 @@ Apps on each screen
 Apps show up here once they play something.
 Apps, Windows settings and your files, by name
 Area
+Artist
 Assistants
 Auto
 Auto-hide
@@ -102,6 +105,7 @@ Convert files
 Converted
 Copied, and kept in the Tools tab
 Copy
+Copy a link with Share in Spotify, then press Paste link.
 Copy screenshots
 Copy text, links, pictures or files and they show up here
 Copy the ICS link, then press Paste link.
@@ -407,6 +411,8 @@ PixelPerch needs Windows 11.
 PixelPerch's controls on the island, or Windows' quick settings
 PixelPerch's own dock
 Player to follow
+Playlist
+Playlists and albums to start while nothing plays
 Pop up when Windows' banners are off
 Popup time
 Popups
@@ -488,6 +494,8 @@ Sound output
 Space
 Space between an island dock and the screen edge
 Speakers
+Spotify didn't find that: it may be private or removed.
+Spotify shortcuts
 Start
 Start button
 Start on the dock
@@ -521,10 +529,12 @@ That file can't be read
 That file has a password
 That file has no name
 That folder can't be written to
+That isn't a Spotify link: copy the link first, then press Paste link.
 That isn't a calendar link: copy the link first, then press Paste link.
 That kind of file can't be converted
 That link gives a web page, not a calendar: copy the secret (iCal) address.
 That picture couldn't be written
+That shortcut is here already.
 That time is over
 The AI tab is full: hide one to add another.
 The Windows logo in your accent colour, or in Windows' blue
@@ -537,6 +547,7 @@ The notch already shows the time when nothing is playing
 The one playing
 The picture service didn't answer
 The shelf is full
+The shortcut couldn't be saved.
 The update couldn't be put in place. Nothing has changed.
 The update is being fetched again
 The weather service didn't answer
@@ -575,6 +586,7 @@ Tools
 Top
 Touchpad
 Town or city
+Track
 Troubleshoot
 Try again
 Try another word, or another tab
@@ -593,6 +605,7 @@ Unread badges
 Until {}
 Untitled window
 Up to 8 calendars can be followed.
+Up to 8 shortcuts can be added.
 Update
 Update ready
 Updated

@@ -714,3 +714,16 @@ On the closed island, between the cover and the bars	На закрытом ос�
 Disconnected	Отключено
 When a network connects or disconnects	Когда сеть подключается или отключается
 Bluetooth devices disconnecting	Отключение устройств Bluetooth
+Spotify shortcuts	Ярлыки Spotify
+Playlists and albums to start while nothing plays	Плейлисты и альбомы, чтобы включить, когда ничего не играет
+Playlist	Плейлист
+Album	Альбом
+Track	Трек
+Artist	Исполнитель
+Copy a link with Share in Spotify, then press Paste link.	Скопируйте ссылку через «Поделиться» в Spotify, затем нажмите «Вставить ссылку».
+Added {} ✓	Добавлено: {} ✓
+That isn't a Spotify link: copy the link first, then press Paste link.	Это не ссылка Spotify: сначала скопируйте ссылку, затем нажмите «Вставить ссылку».
+Spotify didn't find that: it may be private or removed.	Spotify это не нашёл: возможно, оно закрыто или удалено.
+That shortcut is here already.	Этот ярлык уже здесь.
+Up to 8 shortcuts can be added.	Можно добавить до 8 ярлыков.
+The shortcut couldn't be saved.	Не удалось сохранить ярлык.

@@ -36,7 +36,9 @@ use windows::core::{BOOL, HSTRING, Interface, PCWSTR, Result, w};
 use super::apps::{self, AppsHit};
 use super::calendars::{self, CalHit, PROVIDERS};
 use super::edit::{toml_array, toml_string};
+use super::spotify::{self, SpotifyHit};
 use crate::calendar::feeds::{self, Check};
+use crate::music::shortcuts;
 use super::model::{Control, Page, Row, cards, chosen_language, languages, pages, slider_toml, slider_value, toggle_panel};
 use super::widgets::{self, INSET, Look, Pointer, R_CARD, R_CONTROL, WHITE, faint, lit};
 use crate::config::{self, Config, Rgba, Theme};
@@ -112,9 +114,10 @@ enum Hit {
     InstallUpdate,
     Cal(CalHit),
     Apps(AppsHit),
+    Spotify(SpotifyHit),
 }
 
-/// Looks again while a calendar link is being checked.
+/// Looks again while a calendar's or Spotify's link is being checked.
 const TIMER_CHECK: usize = 1;
 /// Looks again while the apps on this PC are being read.
 const TIMER_APPS: usize = 2;
@@ -429,7 +432,7 @@ impl Win {
                 self.redraw();
             }
             WM_TIMER if wparam.0 == TIMER_CHECK => {
-                if feeds::check() != Check::Checking {
+                if feeds::check() != Check::Checking && shortcuts::check() != shortcuts::Check::Checking {
                     unsafe {
                         let _ = KillTimer(Some(self.hwnd), TIMER_CHECK);
                     }
@@ -595,6 +598,7 @@ impl Win {
             }
             Hit::Cal(h) => self.on_calendar(h),
             Hit::Apps(h) => self.on_apps(h),
+            Hit::Spotify(h) => self.on_spotify(h),
         }
         self.redraw();
     }
@@ -628,6 +632,20 @@ impl Win {
                 }
             }
             AppsHit::Player(id) => self.write("music", "player", &toml_string(&id)),
+        }
+    }
+
+    fn on_spotify(&mut self, h: SpotifyHit) {
+        match h {
+            SpotifyHit::Paste => {
+                // Only on a press: the clipboard is read once and not kept.
+                let text = crate::clipboard::watch::read_text(self.hwnd).unwrap_or_default();
+                shortcuts::add(&text);
+                unsafe {
+                    SetTimer(Some(self.hwnd), TIMER_CHECK, CHECK_MS, None);
+                }
+            }
+            SpotifyHit::Remove(i) => shortcuts::remove(i),
         }
     }
 
@@ -889,6 +907,11 @@ impl View {
                 calendars::draw(p, &self.ptr, r, self.provider, &mut cal);
                 hits.extend(cal.into_iter().map(|(r, h)| (r, Hit::Cal(h))));
             }
+            Control::Spotify => {
+                let mut got = Vec::new();
+                spotify::draw(p, &self.ptr, r, &shortcuts::list(), &shortcuts::check(), &mut got);
+                hits.extend(got.into_iter().map(|(r, h)| (r, Hit::Spotify(h))));
+            }
             Control::AiAssistants | Control::AiAdd | Control::Player => {
                 let mut got = Vec::new();
                 match row.control {
@@ -1110,6 +1133,7 @@ fn row_height(r: &Row, w: f32, cfg: &Config) -> f32 {
         Control::DataFolder => 150.0,
         Control::Updates => 112.0,
         Control::Calendars => calendars::height(feeds::feeds().len()),
+        Control::Spotify => spotify::height(shortcuts::list().len()),
         Control::Language => language_height(w),
         _ if r.desc.is_empty() => ROW_H,
         _ => ROW_DESC_H,

@@ -714,3 +714,16 @@ On the closed island, between the cover and the bars	Trên đảo khi đóng, gi
 Disconnected	Đã ngắt kết nối
 When a network connects or disconnects	Khi mạng được kết nối hoặc ngắt kết nối
 Bluetooth devices disconnecting	Thiết bị Bluetooth ngắt kết nối
+Spotify shortcuts	Lối tắt Spotify
+Playlists and albums to start while nothing plays	Danh sách phát và album để bật khi không có gì đang phát
+Playlist	Danh sách phát
+Album	Album
+Track	Bài hát
+Artist	Nghệ sĩ
+Copy a link with Share in Spotify, then press Paste link.	Sao chép liên kết bằng Chia sẻ trong Spotify, rồi nhấn “Dán liên kết”.
+Added {} ✓	Đã thêm {} ✓
+That isn't a Spotify link: copy the link first, then press Paste link.	Đó không phải liên kết Spotify: hãy sao chép liên kết trước, rồi nhấn “Dán liên kết”.
+Spotify didn't find that: it may be private or removed.	Spotify không tìm thấy: có thể nó riêng tư hoặc đã bị xóa.
+That shortcut is here already.	Lối tắt này đã có ở đây.
+Up to 8 shortcuts can be added.	Có thể thêm tối đa 8 lối tắt.
+The shortcut couldn't be saved.	Không lưu được lối tắt.

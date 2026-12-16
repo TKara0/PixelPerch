@@ -714,3 +714,16 @@ On the closed island, between the cover and the bars	Na ilha fechada, entre a ca
 Disconnected	Desconectado
 When a network connects or disconnects	Quando uma rede se conecta ou se desconecta
 Bluetooth devices disconnecting	Dispositivos Bluetooth desconectando
+Spotify shortcuts	Atalhos do Spotify
+Playlists and albums to start while nothing plays	Playlists e álbuns para tocar quando nada está tocando
+Playlist	Playlist
+Album	Álbum
+Track	Música
+Artist	Artista
+Copy a link with Share in Spotify, then press Paste link.	Copie um link em Compartilhar no Spotify e depois clique em “Colar link”.
+Added {} ✓	{} adicionado ✓
+That isn't a Spotify link: copy the link first, then press Paste link.	Isso não é um link do Spotify: copie o link primeiro e depois clique em “Colar link”.
+Spotify didn't find that: it may be private or removed.	O Spotify não encontrou isso: pode ser privado ou ter sido removido.
+That shortcut is here already.	Esse atalho já está aqui.
+Up to 8 shortcuts can be added.	Dá para adicionar até 8 atalhos.
+The shortcut couldn't be saved.	Não foi possível salvar o atalho.

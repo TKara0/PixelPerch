@@ -714,3 +714,16 @@ On the closed island, between the cover and the bars	बंद आइलैं�
 Disconnected	डिस्कनेक्ट हुआ
 When a network connects or disconnects	जब कोई नेटवर्क कनेक्ट या डिस्कनेक्ट हो
 Bluetooth devices disconnecting	ब्लूटूथ डिवाइस डिस्कनेक्ट होने पर
+Spotify shortcuts	Spotify शॉर्टकट
+Playlists and albums to start while nothing plays	जब कुछ न चल रहा हो, तब चलाने के लिए प्लेलिस्ट और एल्बम
+Playlist	प्लेलिस्ट
+Album	एल्बम
+Track	गाना
+Artist	कलाकार
+Copy a link with Share in Spotify, then press Paste link.	Spotify में शेयर से लिंक कॉपी करें, फिर “लिंक पेस्ट करें” दबाएँ।
+Added {} ✓	{} जोड़ा गया ✓
+That isn't a Spotify link: copy the link first, then press Paste link.	यह Spotify का लिंक नहीं है: पहले लिंक कॉपी करें, फिर “लिंक पेस्ट करें” दबाएँ।
+Spotify didn't find that: it may be private or removed.	Spotify को यह नहीं मिला: हो सकता है यह निजी हो या हटा दिया गया हो।
+That shortcut is here already.	यह शॉर्टकट पहले से यहाँ है।
+Up to 8 shortcuts can be added.	8 तक शॉर्टकट जोड़े जा सकते हैं।
+The shortcut couldn't be saved.	शॉर्टकट सहेजा नहीं जा सका।

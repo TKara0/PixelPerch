@@ -714,3 +714,16 @@ On the closed island, between the cover and the bars	Kapalı adada, kapak ile ç
 Disconnected	Bağlantı kesildi
 When a network connects or disconnects	Bir ağa bağlanıldığında veya bağlantı kesildiğinde
 Bluetooth devices disconnecting	Bluetooth cihazlarının bağlantısı kesildiğinde
+Spotify shortcuts	Spotify kısayolları
+Playlists and albums to start while nothing plays	Hiçbir şey çalmazken başlatılacak listeler ve albümler
+Playlist	Çalma listesi
+Album	Albüm
+Track	Şarkı
+Artist	Sanatçı
+Copy a link with Share in Spotify, then press Paste link.	Spotify'da Paylaş ile bir bağlantı kopyala, sonra “Bağlantıyı yapıştır” düğmesine bas.
+Added {} ✓	{} eklendi ✓
+That isn't a Spotify link: copy the link first, then press Paste link.	Bu bir Spotify bağlantısı değil: önce bağlantıyı kopyala, sonra “Bağlantıyı yapıştır” düğmesine bas.
+Spotify didn't find that: it may be private or removed.	Spotify bunu bulamadı: özel ya da kaldırılmış olabilir.
+That shortcut is here already.	Bu kısayol zaten burada.
+Up to 8 shortcuts can be added.	En fazla 8 kısayol eklenebilir.
+The shortcut couldn't be saved.	Kısayol kaydedilemedi.

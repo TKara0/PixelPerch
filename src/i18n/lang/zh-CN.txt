@@ -714,3 +714,16 @@ On the closed island, between the cover and the bars	在收起的灵动岛上，
 Disconnected	已断开
 When a network connects or disconnects	网络连接或断开时
 Bluetooth devices disconnecting	蓝牙设备断开连接
+Spotify shortcuts	Spotify 快捷方式
+Playlists and albums to start while nothing plays	没有播放内容时可以直接打开的歌单和专辑
+Playlist	歌单
+Album	专辑
+Track	歌曲
+Artist	艺人
+Copy a link with Share in Spotify, then press Paste link.	在 Spotify 中用“分享”复制链接，然后按“粘贴链接”。
+Added {} ✓	已添加 {} ✓
+That isn't a Spotify link: copy the link first, then press Paste link.	这不是 Spotify 链接：请先复制链接，然后按“粘贴链接”。
+Spotify didn't find that: it may be private or removed.	Spotify 找不到它：它可能是私密的或已被删除。
+That shortcut is here already.	这个快捷方式已经在这里了。
+Up to 8 shortcuts can be added.	最多可以添加 8 个快捷方式。
+The shortcut couldn't be saved.	无法保存这个快捷方式。

@@ -714,3 +714,16 @@ On the closed island, between the cover and the bars	닫힌 아일랜드에서 �
 Disconnected	연결 끊김
 When a network connects or disconnects	네트워크가 연결되거나 끊길 때
 Bluetooth devices disconnecting	Bluetooth 장치 연결 끊김
+Spotify shortcuts	Spotify 바로 가기
+Playlists and albums to start while nothing plays	아무것도 재생되지 않을 때 시작할 플레이리스트와 앨범
+Playlist	플레이리스트
+Album	앨범
+Track	곡
+Artist	아티스트
+Copy a link with Share in Spotify, then press Paste link.	Spotify의 공유에서 링크를 복사한 다음 “링크 붙여넣기”를 누르세요.
+Added {} ✓	{} 추가됨 ✓
+That isn't a Spotify link: copy the link first, then press Paste link.	Spotify 링크가 아닙니다. 먼저 링크를 복사한 다음 “링크 붙여넣기”를 누르세요.
+Spotify didn't find that: it may be private or removed.	Spotify에서 찾지 못했습니다. 비공개이거나 삭제되었을 수 있습니다.
+That shortcut is here already.	이미 있는 바로 가기입니다.
+Up to 8 shortcuts can be added.	바로 가기는 8개까지 추가할 수 있습니다.
+The shortcut couldn't be saved.	바로 가기를 저장하지 못했습니다.

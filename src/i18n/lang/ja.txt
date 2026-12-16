@@ -714,3 +714,16 @@ On the closed island, between the cover and the bars	閉じたアイランドの
 Disconnected	切断されました
 When a network connects or disconnects	ネットワークの接続時と切断時
 Bluetooth devices disconnecting	Bluetooth デバイスの切断
+Spotify shortcuts	Spotify ショートカット
+Playlists and albums to start while nothing plays	何も再生していないときに始めるプレイリストとアルバム
+Playlist	プレイリスト
+Album	アルバム
+Track	曲
+Artist	アーティスト
+Copy a link with Share in Spotify, then press Paste link.	Spotify の「シェア」でリンクをコピーしてから「リンクを貼り付け」を押してください。
+Added {} ✓	{} を追加しました ✓
+That isn't a Spotify link: copy the link first, then press Paste link.	Spotify のリンクではありません。先にリンクをコピーしてから「リンクを貼り付け」を押してください。
+Spotify didn't find that: it may be private or removed.	Spotify で見つかりませんでした。非公開か、削除された可能性があります。
+That shortcut is here already.	このショートカットはすでにあります。
+Up to 8 shortcuts can be added.	ショートカットは 8 個まで追加できます。
+The shortcut couldn't be saved.	ショートカットを保存できませんでした。
