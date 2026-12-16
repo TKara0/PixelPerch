@@ -135,7 +135,7 @@ Every file starts with a `//!` comment saying what it is for. Read that first.
   look, beside the usual one. `TaskbarCfg::bar_shape` and `bar_width` make it a
   floating dock fitted to its apps (`host_cfg` in `mod.rs` hands the docks that
   config; the file keeps what was chosen), `thick_dip` and `icon_factor` make
-  it 1.25 and 1.3 times larger. In `bar.rs` every mac branch sits behind
+  it 1.1 and 1.3 times larger. In `bar.rs` every mac branch sits behind
   `Bar::mac` or `Look::mac`: a rim all round, dots (`dot_rect`), no background
   behind the app in front. `layout.rs` puts a `split` line after the pinned
   apps; it is no button, so Win+1..9 and dragging count the apps without it.
