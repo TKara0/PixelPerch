@@ -1512,11 +1512,11 @@ mod tests {
         let base = TaskbarCfg::default();
         assert!(same_bars(&base, &TaskbarCfg { pinned: Some(vec![]), ..base.clone() }));
         assert!(!same_bars(&base, &TaskbarCfg { height: 40.0, ..base.clone() }));
-        assert!(!same_bars(&base, &TaskbarCfg { shape: BarShape::Island, gap: 0.0, ..base.clone() }));
+        assert!(!same_bars(&base, &TaskbarCfg { shape: BarShape::Island, gap: Some(0.0), ..base.clone() }));
         // A notch ignores the gap; an island moves with it.
-        assert!(same_bars(&base, &TaskbarCfg { gap: 0.0, ..base.clone() }));
+        assert!(same_bars(&base, &TaskbarCfg { gap: Some(0.0), ..base.clone() }));
         let island = TaskbarCfg { shape: BarShape::Island, ..base.clone() };
-        assert!(!same_bars(&island, &TaskbarCfg { gap: 0.0, ..island.clone() }));
+        assert!(!same_bars(&island, &TaskbarCfg { gap: Some(0.0), ..island.clone() }));
         assert!(!same_bars(&base, &TaskbarCfg { edge: crate::config::BarEdge::Left, ..base.clone() }));
         // Turning auto-hide on or off moves windows, not the docks.
         assert!(same_bars(&base, &TaskbarCfg { autohide: false, ..base.clone() }));

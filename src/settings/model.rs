@@ -448,7 +448,7 @@ fn all_pages() -> Vec<Page> {
                 ),
                 row(k!("Size"), k!("How thick the dock is"), slider("taskbar", "height", 32.0, 72.0, 2.0, "", |c| c.taskbar.height_dip())),
                 row(k!("Icon size"), k!("How large the app icons are"), slider("taskbar", "icons", 100.0, 150.0, 10.0, "%", |c| c.taskbar.icons.clamp(100.0, 150.0))),
-                row(k!("Gap from edge"), k!("Space between an island dock and the screen edge"), slider("taskbar", "gap", 0.0, 24.0, 1.0, "", |c| c.taskbar.gap.clamp(0.0, 24.0))),
+                row(k!("Gap from edge"), k!("Space between an island dock and the screen edge"), slider("taskbar", "gap", 0.0, 32.0, 1.0, "", |c| c.taskbar.gap_set())),
             ],
         },
         Page {
@@ -629,7 +629,12 @@ mod tests {
                 let text = set_value("", table, key, &value);
                 let parsed = crate::config::parse(&text);
                 assert!(parsed.is_ok(), "{table}.{key} = {value}: {:?}", parsed.err());
-                assert_eq!(parsed.unwrap(), c, "{table}.{key} default must round-trip");
+                let mut parsed = parsed.unwrap();
+                // Absent until chosen: written, it is the style's own.
+                if (table, key) == ("taskbar", "gap") {
+                    assert_eq!(parsed.taskbar.gap.take(), Some(c.taskbar.gap_set()));
+                }
+                assert_eq!(parsed, c, "{table}.{key} default must round-trip");
             }
         }
     }
@@ -651,6 +656,19 @@ mod tests {
             keys,
             ["enabled", "style", "shape", "width", "edge", "autohide", "hide", "under", "monitors", "apps", "badges", "start_logo", "start", "search", "mic", "network", "net_speed", "sound", "language", "battery", "quick", "clock", "wheel_volume", "desktop", "desktop_line", "zoom", "speed", "height", "icons", "gap"]
         );
+    }
+
+    #[test]
+    fn the_gap_slider_shows_each_styles_own_gap() {
+        let row = pages().into_iter().flat_map(|p| p.rows).find_map(|r| match r.control {
+            Control::Slider { table: "taskbar", key: "gap", min, max, get, .. } => Some((min, max, get)),
+            _ => None,
+        });
+        let (min, max, get) = row.expect("the gap slider");
+        assert_eq!((min, max), (0.0, 32.0));
+        let of = |text: &str| get(&crate::config::parse(text).unwrap());
+        assert_eq!((of(""), of("[taskbar]\nstyle = \"mac\"\n")), (8.0, 14.0));
+        assert_eq!((of("[taskbar]\ngap = 30\n"), of("[taskbar]\nstyle = \"mac\"\ngap = 30\n")), (24.0, 30.0));
     }
 
     #[test]

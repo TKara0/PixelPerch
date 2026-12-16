@@ -13,6 +13,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{BOOL, w};
 
+use super::geometry::Side;
 use super::hide::{Hiding, Place, Seen, cover_of};
 use super::{Host, winwatch};
 use crate::config::BarWidth;
@@ -83,10 +84,26 @@ fn menu_against(dock: RectI, screen: RectI) -> bool {
     pid != unsafe { GetCurrentProcessId() } && popup && near(front)
 }
 
+fn within(r: RectI, x: i32, y: i32) -> bool {
+    x >= r.left && x < r.right && y >= r.top && y < r.bottom
+}
+
 fn pointer_in(r: RectI) -> bool {
     let mut p = POINT::default();
     let ok = unsafe { GetCursorPos(&mut p) }.is_ok();
-    ok && p.x >= r.left && p.x < r.right && p.y >= r.top && p.y < r.bottom
+    ok && within(r, p.x, p.y)
+}
+
+/// Between a called dock and its screen's edge, along the dock. The mac
+/// style floats well off the edge, and the pointer on its way from the edge
+/// up to the dock must not send it away. None for the classic style.
+fn way_to_edge(mac: bool, called: bool, dock: RectI, screen: RectI, side: Side) -> Option<RectI> {
+    (mac && called).then(|| match side {
+        Side::Bottom => RectI { top: dock.bottom, bottom: screen.bottom, ..dock },
+        Side::Top => RectI { top: screen.top, bottom: dock.top, ..dock },
+        Side::Left => RectI { left: screen.left, right: dock.left, ..dock },
+        Side::Right => RectI { left: dock.right, right: screen.right, ..dock },
+    })
 }
 
 /// `wanted` windows that are on screen and the desktop, the front one first.
@@ -196,6 +213,7 @@ impl Host {
         let out = b.hiding.place() == Place::Out;
         (out && pointer_in(b.rect))
             || (b.hiding.watching() && pointer_in(b.strip()))
+            || way_to_edge(self.cfg.is_mac(), b.hiding.watching(), b.rect, b.monitor.rect, b.side).is_some_and(pointer_in)
             || self.flyout.as_ref().is_some_and(|f| f.bar == i)
             || self.peek.as_ref().is_some_and(|p| p.bar == i)
             || (out && menu_against(b.rect, b.monitor.rect))
@@ -274,6 +292,37 @@ mod tests {
 
     const SCREEN: RectI = RectI { left: 0, top: 0, right: 1920, bottom: 1080 };
     const DOCK: RectI = RectI { left: 600, top: 1020, right: 1320, bottom: 1072 };
+
+    /// Whether the pointer at (`x`, `y`) holds a dock at `dock` by its gap.
+    fn held(mac: bool, called: bool, side: Side, dock: RectI, x: i32, y: i32) -> bool {
+        way_to_edge(mac, called, dock, SCREEN, side).is_some_and(|r| within(r, x, y))
+    }
+
+    const FLOATING: [(Side, RectI, (i32, i32)); 4] = [
+        (Side::Bottom, RectI { left: 600, top: 980, right: 1320, bottom: 1062 }, (960, 1070)),
+        (Side::Top, RectI { left: 600, top: 18, right: 1320, bottom: 100 }, (960, 9)),
+        (Side::Left, RectI { left: 18, top: 300, right: 100, bottom: 780 }, (9, 540)),
+        (Side::Right, RectI { left: 1820, top: 300, right: 1902, bottom: 780 }, (1910, 540)),
+    ];
+
+    #[test]
+    fn the_pointer_between_a_called_mac_dock_and_its_edge_is_on_it() {
+        for (side, dock, (x, y)) in FLOATING {
+            assert!(held(true, true, side, dock, x, y), "{side:?}");
+            assert!(!held(true, false, side, dock, x, y), "{side:?}: only while it is called");
+        }
+        let (side, dock, _) = FLOATING[0];
+        assert!(held(true, true, side, dock, 960, 1062) && held(true, true, side, dock, 960, 1079), "from the dock to the last pixel");
+        assert!(!held(true, true, side, dock, 300, 1070), "beside the dock");
+        assert!(!held(true, true, side, dock, 960, 900), "beyond the dock");
+    }
+
+    #[test]
+    fn the_pointer_in_a_classic_docks_gap_is_not_on_it() {
+        for (side, dock, (x, y)) in FLOATING {
+            assert!(!held(false, true, side, dock, x, y), "{side:?}");
+        }
+    }
 
     #[test]
     fn a_menu_opened_from_the_dock_keeps_it_out() {

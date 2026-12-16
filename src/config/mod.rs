@@ -599,8 +599,9 @@ pub struct TaskbarCfg {
     pub wheel_volume: bool,
     /// Dock thickness in DIPs (32..=72): its height, or its width on a side edge.
     pub height: f32,
-    /// Gap between the dock and the screen edge in DIPs (0..=24).
-    pub gap: f32,
+    /// Gap between the dock and the screen edge in DIPs. Absent until
+    /// chosen: each style has its own usual gap and its own most.
+    pub gap: Option<f32>,
     /// The app icons' size in percent (100..=150).
     pub icons: f32,
     /// Pinned apps: paths or `shell:AppsFolder\<id>`. Absent until imported
@@ -645,7 +646,7 @@ impl Default for TaskbarCfg {
             clock: false,
             wheel_volume: false,
             height: 48.0,
-            gap: 8.0,
+            gap: None,
             icons: 100.0,
             pinned: None,
             windows_pins: None,
@@ -699,11 +700,18 @@ impl TaskbarCfg {
         if self.is_mac() { BarWidth::Fit } else { self.width }
     }
 
+    /// The gap chosen, or the style's own, as far as the style allows: what
+    /// Settings shows. The mac style floats further off its edge.
+    pub fn gap_set(&self) -> f32 {
+        let (usual, most) = if self.is_mac() { (14.0, 32.0) } else { (8.0, 24.0) };
+        self.gap.unwrap_or(usual).clamp(0.0, most)
+    }
+
     /// The space between the dock and its edge: none for a notch.
     pub fn gap_dip(&self) -> f32 {
         match self.bar_shape() {
             BarShape::Notch => 0.0,
-            BarShape::Island => self.gap.clamp(0.0, 24.0),
+            BarShape::Island => self.gap_set(),
         }
     }
 }
@@ -967,7 +975,18 @@ mod tests {
     fn an_island_dock_gap_defaults_to_8_and_is_clamped() {
         let island = TaskbarCfg { shape: BarShape::Island, ..TaskbarCfg::default() };
         assert_eq!(island.gap_dip(), 8.0);
-        assert_eq!(TaskbarCfg { gap: 99.0, ..island }.gap_dip(), 24.0);
+        assert_eq!(TaskbarCfg { gap: Some(99.0), ..island }.gap_dip(), 24.0);
+    }
+
+    #[test]
+    fn the_gap_is_the_styles_own_until_chosen_and_each_style_has_its_most() {
+        let of = |style: &str, more: &str| parse(&format!("[taskbar]\n{style}\n{more}\n")).unwrap().taskbar.gap_dip();
+        let (classic, mac) = ("shape = \"island\"", "style = \"mac\"");
+        assert_eq!((of(classic, ""), of(mac, "")), (8.0, 14.0));
+        assert_eq!((of(classic, "gap = 99"), of(mac, "gap = 99")), (24.0, 32.0));
+        assert_eq!((of(classic, "gap = 24"), of(mac, "gap = 32")), (24.0, 32.0));
+        assert_eq!((of(classic, "gap = -5"), of(mac, "gap = -5")), (0.0, 0.0));
+        assert_eq!(of(mac, "gap = 8"), 8.0, "an 8 in an older file counts as chosen");
     }
 
     #[test]
@@ -1088,7 +1107,7 @@ speed = \"quick\"
     fn taskbar_section_parses() {
         let c = parse("[taskbar]\nenabled = true\nmonitors = \"primary\"\ngap = 4\nheight = 100\npinned = ['C:\\x.exe']\n").unwrap();
         assert!(c.taskbar.enabled);
-        assert_eq!((c.taskbar.monitors, c.taskbar.gap), (BarMonitors::Primary, 4.0));
+        assert_eq!((c.taskbar.monitors, c.taskbar.gap), (BarMonitors::Primary, Some(4.0)));
         assert_eq!(c.taskbar.height_dip(), 72.0);
         assert_eq!(c.taskbar.pinned, Some(vec!["C:\\x.exe".to_string()]));
     }
