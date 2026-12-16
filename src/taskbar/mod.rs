@@ -1176,7 +1176,7 @@ impl Host {
         }
         let pace = self.cfg.speed.pace();
         for i in 0..self.bars.len() {
-            let heights: Vec<f32> = self.bar_groups(i).iter().map(|g| self.bounces.height(&g.key, now, pace)).collect();
+            let heights = self.hops(i, now, pace);
             self.bars[i].set_bounce(&heights, &self.dev, &self.text, &self.theme);
         }
     }

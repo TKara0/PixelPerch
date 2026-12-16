@@ -495,10 +495,15 @@ impl Bar {
         if self.hiding.place() != Place::Out {
             return;
         }
+        // Between hops the heights stay 0: nothing to draw again.
+        let mut moved = false;
         for (t, h) in scene.tasks.iter_mut().zip(heights) {
+            moved |= t.bounce != *h;
             t.bounce = *h;
         }
-        self.repaint(dev, text, theme);
+        if moved {
+            self.repaint(dev, text, theme);
+        }
     }
 
     /// How large the biggest icon gets under the pointer, next to the usual

@@ -389,6 +389,14 @@ impl Host {
         tasks::on_screen(self.tasks.groups(), |w| self.screens.get(&w).is_none_or(|s| s == id))
     }
 
+    /// How high each button of bar `i` hops now (0 to 1), in the buttons'
+    /// order. With one dock for every screen the groups are read where they
+    /// are, not copied for each frame.
+    pub(super) fn hops(&self, i: usize, now: std::time::Instant, pace: f32) -> Vec<f32> {
+        let height = |g: &Group| self.bounces.height(&g.key, now, pace);
+        if self.apart() { self.bar_groups(i).iter().map(height).collect() } else { self.tasks.groups().iter().map(height).collect() }
+    }
+
     /// The ids (lower case) an app's notifications can carry.
     pub(super) fn app_ids(&self, g: &Group) -> Vec<String> {
         let pin = self.pin_entry(g).and_then(|e| match pins::pin_target(&e) {

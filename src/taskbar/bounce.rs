@@ -7,8 +7,11 @@ use std::time::{Duration, Instant};
 use windows::Win32::UI::WindowsAndMessaging::{SPI_GETCLIENTAREAANIMATION, SystemParametersInfoW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS};
 use windows::core::BOOL;
 
-/// One frame of the hop (ms).
-pub const FRAME_MS: u32 = 16;
+/// One frame of the hop (ms): about 30 a second. A window timer ticks every
+/// 15.6 ms, so 30 is two ticks (32 frames a second, steady) where 16 was
+/// one tick or two, by turns (about 40 a second, uneven), and 33 would be
+/// three (21 a second).
+pub const FRAME_MS: u32 = 30;
 /// One hop and the rest before the next, in seconds at the usual pace.
 const HOP_S: f32 = 0.5;
 const REST_S: f32 = 0.2;
@@ -74,6 +77,16 @@ mod tests {
         assert_eq!(hop(HOP_S + 0.05, 1.0), 0.0, "resting");
         assert!((hop(HOP_S + REST_S + HOP_S / 2.0, 1.0) - 1.0).abs() < 1e-4, "and again");
         assert!((0..400).all(|k| (0.0..=1.0).contains(&hop(k as f32 * 0.01, 1.0))));
+    }
+
+    #[test]
+    fn the_rest_between_hops_repeats_one_height_so_the_dock_need_not_be_drawn_again() {
+        // `set_bounce` draws only when a height changed.
+        for pace in [0.6f32, 1.0, 1.5] {
+            let rest = |t: f32| hop(t * pace, pace);
+            assert!((0..20).all(|k| rest(HOP_S + 0.005 + k as f32 * 0.0095) == 0.0), "pace {pace}");
+        }
+        assert!(FRAME_MS >= 25 && FRAME_MS <= 31, "two timer ticks");
     }
 
     #[test]
