@@ -1592,9 +1592,9 @@ mod tests {
 
     #[test]
     fn the_mac_icon_size_is_cut_to_what_fits_the_dock_at_its_largest() {
-        // As set (1.3 times 100%) on the usual 48 DIP dock made 60 thick.
-        assert_eq!(mac_icon_scale(1.3, 60.0), 1.3);
-        for thick in [40.0f32, 48.0, 60.0, 72.0, 90.0] {
+        // As set (1.3 times 100%) on the usual 48 DIP dock made 52.8 thick.
+        assert_eq!(mac_icon_scale(1.3, 52.8), 1.3);
+        for thick in [40.0f32, 48.0, 52.8, 60.0, 72.0, 90.0] {
             for chosen in [1.3f32, 1.95] {
                 let icons = mac_icon_scale(chosen, thick);
                 let swollen = thick + rest_swell() + BUMP;
@@ -1610,9 +1610,9 @@ mod tests {
     #[test]
     fn the_mac_hop_stays_inside_the_dock() {
         // A dock 60 thick (+10 it always swells) with icons 26: room above them.
-        let room = ((60.0 + rest_swell() - ICON * 1.3) / 2.0 - HOP_MARGIN).clamp(0.0, HOP_MAX);
+        let room = ((52.8 + rest_swell() - ICON * 1.3) / 2.0 - HOP_MARGIN).clamp(0.0, HOP_MAX);
         assert!(room > 8.0 && room <= HOP_MAX, "{room}");
-        let top = lifted(centred(RectF { x: 0.0, y: 0.0, w: 46.8, h: 60.0 + rest_swell() }, ICON * 1.3), Side::Bottom, room);
+        let top = lifted(centred(RectF { x: 0.0, y: 0.0, w: 46.8, h: 52.8 + rest_swell() }, ICON * 1.3), Side::Bottom, room);
         assert!(top.y >= HOP_MARGIN - 1e-4, "never out of the dock: {top:?}");
     }
 
@@ -1732,8 +1732,8 @@ mod tests {
             flashing: false,
         };
         let contents = Contents { no_start: false, search: true, tasks: 8, tray: 0, chevron: true, mic: true, lang: true, net: true, sound: false, net_speed: true, quick: false, battery: true, clock: true, desktop: true, pinned: 0 };
-        // The mac style: a fourth thicker, icons 30% larger, four pinned.
-        let (base, icons) = if mac { (THICK * 1.25, 1.3) } else { (THICK, 1.0) };
+        // The mac style: a tenth thicker, icons 30% larger, four pinned.
+        let (base, icons) = if mac { (THICK * 1.1, 1.3) } else { (THICK, 1.0) };
         let (button, contents) = (BUTTON_W * icons, Contents { pinned: if mac { 4 } else { 0 }, ..contents });
         let w = layout_dock(base, 1200.0, false, contents, button).len.ceil();
         let lens = lens(w);
@@ -1791,19 +1791,19 @@ mod tests {
     #[test]
     #[ignore = "a picture of the mac style, to look at"]
     fn picture_dock_mac() {
-        picture_in("dock-mac", THICK * 1.25, |_| Lens::default(), true);
+        picture_in("dock-mac", THICK * 1.1, |_| Lens::default(), true);
     }
 
     #[test]
     #[ignore = "a picture of the mac style with the pointer on the fourth icon"]
     fn picture_dock_mac_zoom() {
-        picture_in("dock-mac-zoom", THICK * 1.25 + 10.0, |_| Lens::full(3.5 * BUTTON_W * 1.3 + 6.0 + BUTTON_W * 1.3 * 2.0), true);
+        picture_in("dock-mac-zoom", THICK * 1.1 + 10.0, |_| Lens::full(3.5 * BUTTON_W * 1.3 + 6.0 + BUTTON_W * 1.3 * 2.0), true);
     }
 
     #[test]
     #[ignore = "a picture of the mac style with an icon at the top of its hop"]
     fn picture_dock_mac_hop() {
-        picture_hop("dock-mac-hop", THICK * 1.25 + 4.0, |_| Lens::default(), true, Some(4));
+        picture_hop("dock-mac-hop", THICK * 1.1 + 4.0, |_| Lens::default(), true, Some(4));
     }
 
     /// The pointer going along the dock: from 0.08 to 0.68 of it.

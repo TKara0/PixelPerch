@@ -525,7 +525,7 @@ pub enum BarShape {
 }
 
 /// What the mac style makes of the chosen thickness and icon size.
-const MAC_THICKER: f32 = 1.25;
+const MAC_THICKER: f32 = 1.1;
 const MAC_ICONS: f32 = 1.3;
 
 /// How the dock looks: the usual one, or a floating one in the manner of
@@ -678,7 +678,7 @@ impl TaskbarCfg {
         self.style == BarStyle::Mac
     }
 
-    /// The dock's thickness (DIP): the mac style is a fourth thicker than set.
+    /// The dock's thickness (DIP): the mac style is a tenth thicker than set.
     pub fn thick_dip(&self) -> f32 {
         if self.is_mac() { self.height_dip() * MAC_THICKER } else { self.height_dip() }
     }
@@ -989,9 +989,9 @@ mod tests {
         let set = TaskbarCfg { height: 48.0, icons: 120.0, ..TaskbarCfg::default() };
         assert_eq!((set.thick_dip(), set.icon_factor()), (48.0, 1.2));
         let mac = TaskbarCfg { style: BarStyle::Mac, ..set };
-        assert_eq!(mac.thick_dip(), 60.0);
+        assert!((mac.thick_dip() - 52.8).abs() < 1e-4);
         assert!((mac.icon_factor() - 1.2 * 1.3).abs() < 1e-5, "it follows the chosen size");
-        assert_eq!(TaskbarCfg { style: BarStyle::Mac, ..TaskbarCfg::default() }.thick_dip(), 60.0);
+        assert!((TaskbarCfg { style: BarStyle::Mac, ..TaskbarCfg::default() }.thick_dip() - 52.8).abs() < 1e-4);
     }
 
     #[test]
