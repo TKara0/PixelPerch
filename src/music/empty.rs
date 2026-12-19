@@ -7,6 +7,7 @@ use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 
 use crate::config::Rgba;
 use crate::layout::RectF;
+use crate::music::grid::Here;
 use crate::music::panel::app_name;
 use crate::render::device::RenderDevice;
 use crate::taskbar::icons::{opens, shell_icon};
@@ -34,10 +35,13 @@ const PILLS: usize = 3;
 const ICON_PX: i32 = 32;
 const GLYPH_APP: char = '\u{E8D6}';
 
+const SPOTIFY_STORE: &str = r"shell:AppsFolder\SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify";
+const SPOTIFY_CLASSIC: &str = r"shell:AppsFolder\Spotify";
+
 /// Music apps, by the names Windows gives them.
 const APPS: [(&str, &str); 4] = [
-    ("Spotify", r"shell:AppsFolder\SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"),
-    ("Spotify", r"shell:AppsFolder\Spotify"),
+    ("Spotify", SPOTIFY_STORE),
+    ("Spotify", SPOTIFY_CLASSIC),
     ("Apple Music", r"shell:AppsFolder\AppleInc.AppleMusicWin_nzyj5cx40ttqa!App"),
     ("Media Player", r"shell:AppsFolder\Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"),
 ];
@@ -46,9 +50,19 @@ const YOUTUBE: &str = "https://www.youtube.com/";
 const SITES: [(&str, &str); 2] = [("YouTube Music", YOUTUBE_MUSIC), ("YouTube", YOUTUBE)];
 const APPS_FOLDER: &str = "shell:AppsFolder\\";
 
-/// Whether the Spotify app is on this PC.
-pub fn spotify_is_here() -> bool {
-    APPS.iter().any(|(name, target)| *name == "Spotify" && opens(target))
+/// Which Spotify app, if any, is on this PC.
+pub fn spotify_here() -> Here {
+    spotify_in(opens)
+}
+
+fn spotify_in(there: impl Fn(&str) -> bool) -> Here {
+    if there(SPOTIFY_STORE) {
+        Here::Store
+    } else if there(SPOTIFY_CLASSIC) {
+        Here::Classic
+    } else {
+        Here::None
+    }
 }
 
 /// Somewhere to start something.
@@ -247,6 +261,13 @@ mod tests {
         // Without that pin, the usual app is offered instead.
         let first = choose(|t| t == exe, "ytm-rs.exe", &[]).into_iter().next().map(|p| p.0);
         assert_eq!(first.as_deref(), Some("YouTube Music"));
+    }
+
+    #[test]
+    fn the_store_app_is_told_from_the_other_one() {
+        assert_eq!(spotify_in(|_| true), Here::Store);
+        assert_eq!(spotify_in(|t| t == SPOTIFY_CLASSIC), Here::Classic);
+        assert_eq!(spotify_in(|_| false), Here::None);
     }
 
     #[test]

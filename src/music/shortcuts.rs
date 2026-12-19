@@ -59,6 +59,13 @@ impl Shortcut {
     pub fn link(&self) -> String {
         link(self.kind, &self.id)
     }
+
+    /// What the Microsoft Store's Spotify takes from a web link: it opens
+    /// the page in the app and starts it playing. Its `spotify:` address
+    /// only opens the page; `:play` and `?play=true` did nothing.
+    pub fn play_link(&self) -> String {
+        format!("{}?autoplay=true", self.link())
+    }
 }
 
 fn link(kind: Kind, id: &str) -> String {
@@ -407,6 +414,7 @@ mod tests {
         let s = one(Kind::Album, ID);
         assert_eq!(s.uri(), format!("spotify:album:{ID}"));
         assert_eq!(s.link(), format!("https://open.spotify.com/album/{ID}"));
+        assert_eq!(s.play_link(), format!("https://open.spotify.com/album/{ID}?autoplay=true"));
     }
 
     #[test]

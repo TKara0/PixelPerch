@@ -614,7 +614,7 @@ impl Panel for MusicPanel {
                 false
             }
             Action::Shortcut(i) => {
-                if let Some(target) = self.grid.target(*i, empty::spotify_is_here) {
+                if let Some(target) = self.grid.target(*i, empty::spotify_here) {
                     crate::controls::system::open(&target);
                     ctx.tx.send(AppEvent::CloseIsland);
                 }

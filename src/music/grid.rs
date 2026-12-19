@@ -26,6 +26,16 @@ const TITLE_GAP: f32 = 2.0;
 const LARGEST: f32 = 96.0;
 const GLYPH_MUSIC: char = '\u{E8D6}';
 
+/// Which Spotify this PC has.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Here {
+    /// From the Microsoft Store: takes a web link into the app, playing.
+    Store,
+    /// The one from spotify.com: opens a page by its `spotify:` address.
+    Classic,
+    None,
+}
+
 /// A cover as read from its file, ready to go to the screen.
 #[derive(Debug)]
 pub struct Cover {
@@ -113,11 +123,16 @@ impl Grid {
         any
     }
 
-    /// What a click on tile `i` opens: in the app, or on a PC without it in
-    /// the browser.
-    pub fn target(&self, i: usize, app: impl FnOnce() -> bool) -> Option<String> {
+    /// What a click on tile `i` opens: in the Store's Spotify, starting it
+    /// playing; in the other app, its page; on a PC without Spotify, in the
+    /// browser.
+    pub fn target(&self, i: usize, here: impl FnOnce() -> Here) -> Option<String> {
         let s = &self.tiles.get(i)?.what;
-        Some(if app() { s.uri() } else { s.link() })
+        Some(match here() {
+            Here::Store => s.play_link(),
+            Here::Classic => s.uri(),
+            Here::None => s.link(),
+        })
     }
 
     pub fn draw(&self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
@@ -220,12 +235,13 @@ mod tests {
     }
 
     #[test]
-    fn a_click_opens_the_app_and_without_it_the_website() {
+    fn a_click_plays_in_the_store_app_and_opens_the_page_elsewhere() {
         let mut g = Grid::default();
         g.set(some(2));
-        assert_eq!(g.target(1, || true).as_deref(), Some("spotify:playlist:0000000000000000000001"));
-        assert_eq!(g.target(1, || false).as_deref(), Some("https://open.spotify.com/playlist/0000000000000000000001"));
-        assert_eq!(g.target(2, || true), None);
+        assert_eq!(g.target(1, || Here::Store).as_deref(), Some("https://open.spotify.com/playlist/0000000000000000000001?autoplay=true"));
+        assert_eq!(g.target(1, || Here::Classic).as_deref(), Some("spotify:playlist:0000000000000000000001"));
+        assert_eq!(g.target(1, || Here::None).as_deref(), Some("https://open.spotify.com/playlist/0000000000000000000001"));
+        assert_eq!(g.target(2, || Here::Store), None);
     }
 
     #[test]
